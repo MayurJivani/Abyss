@@ -1,0 +1,560 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { AVATARS, type NoteEntry, type View } from '../shared/engine';
+import { MAPS, type MapId } from '../shared/maps';
+import { MAX_PLAYERS, MIN_PLAYERS } from '../shared/rules';
+import { CHARACTER, CHARACTERS } from '../shared/characters';
+import { act, go, useRoom } from './net';
+import { Avatar, CharacterArt, Emblem, FactionSigil, Ritual as RitualArt, Kraken, ActionIcon } from './art';
+import { Card, FactionTag, Logbook, Prefs, Sheet, Token, useCountdown, CARD_COLOR } from './ui';
+import { Board, Legend } from './Board';
+import { FACTION, MAP_ACTION, RITUAL, ROLE_NAME, TUTORIAL, DIR, CARD_NAME, narrate, nameOf, roleFaction } from './text';
+import { crewText } from './Console';
+import { sfx } from './sound';
+
+type G = NonNullable<View['game']>;
+type S = NonNullable<View['secret']>;
+
+export function Seat({ room }: { room: string }) {
+  const { view, online, error, token, join } = useRoom(room, 'seat');
+  if (!token) return <Boarding room={room} error={error} join={join} />;
+  if (!view) return <Shell><div className="flex-1 grid place-items-center"><Emblem className="w-20 text-bone animate-pulse" /></div></Shell>;
+  return <Deck v={view} online={online} />;
+}
+
+const Shell = ({ children }: { children: ReactNode }) => <main className="tar min-h-dvh flex flex-col max-w-md mx-auto">{children}</main>;
+
+function Boarding({ room, error, join }: { room: string; error: string | null; join: (n: string) => Promise<{ error?: string }> }) {
+  const [name, setName] = useState(localStorage.getItem('abyss:name') ?? '');
+  const [err, setErr] = useState(error);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Shell>
+      <form className="flex-1 flex flex-col justify-center gap-5 p-6" onSubmit={async e => {
+        e.preventDefault(); setBusy(true); localStorage.setItem('abyss:name', name);
+        const r = await join(name); setBusy(false); if (r.error) setErr(r.error);
+      }}>
+        <Emblem className="w-24 text-bone self-center" />
+        <h1 className="display text-4xl text-center">Board ship {room}</h1>
+        <label className="flex flex-col gap-1.5"><span className="label">Your name aboard</span>
+          <input className="field" value={name} onChange={e => setName(e.target.value)} maxLength={16} autoComplete="nickname" autoFocus /></label>
+        {err && <p role="alert" className="text-[#D98A8B]">{err}</p>}
+        <button className="btn btn-solid" disabled={busy || !name.trim()}>{busy ? 'Climbing aboard' : 'Climb aboard'}</button>
+        <button type="button" className="btn" onClick={() => go('/')}>Back to the docks</button>
+      </form>
+    </Shell>
+  );
+}
+
+/** Sends an order and shows a refusal where the player is looking. */
+function useOrder() {
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const send = async (type: string, p: object = {}) => {
+    setBusy(true); sfx.tap();
+    const r = await act(type, p);
+    setBusy(false); setErr(r.error ?? null);
+    if (r.error && navigator.vibrate) navigator.vibrate(80);
+    return !r.error;
+  };
+  return { send, err, busy, clear: () => setErr(null) };
+}
+
+type Tab = 'orders' | 'secrets' | 'chart' | 'rules';
+
+function Deck({ v, online }: { v: View; online: boolean }) {
+  const [tab, setTab] = useState<Tab>('orders');
+  const [opts, setOpts] = useState(false);
+  const me = v.players.find(p => p.id === v.me);
+  const g = v.game, s = v.secret;
+  useBuzz(v);
+  if (!me) return <Shell><p className="p-6">You are no longer aboard.</p><button className="btn m-6" onClick={() => go('/')}>Back</button></Shell>;
+  return (
+    <Shell>
+      {!online && <div role="status" className="bg-blood text-center py-1 label !text-bone">Reconnecting</div>}
+      <header className="flex items-center gap-3 px-4 py-3 border-b border-brown/40 sticky top-0 tar z-10">
+        <Token p={me} className="w-10 h-10" />
+        <div className="flex-1 min-w-0">
+          <div className="display text-xl truncate">{me.name}</div>
+          <div className="label truncate">{g ? `Watch ${g.round}${g.captain === me.id ? ' · Captain' : g.lieutenant === me.id ? ' · Lieutenant' : g.navigator === me.id ? ' · Navigator' : me.offDuty ? ' · off duty' : ''}` : `Ship ${v.room} · in port`}</div>
+        </div>
+        {g && <span className="display text-lg tnum" aria-label={`${me.guns} guns`}>{me.guns}<span className="text-mute text-sm"> gun{me.guns === 1 ? '' : 's'}</span></span>}
+        <button className="btn min-h-10 px-3 text-sm" onClick={() => setOpts(true)} aria-label="Settings">⚙</button>
+      </header>
+      <div className="flex-1 overflow-y-auto p-4 pb-24">
+        {!g || !s ? <Lobby v={v} /> : tab === 'orders' ? <Orders v={v} g={g} s={s} /> : tab === 'secrets' ? <Secrets v={v} s={s} /> : tab === 'chart' ? <Chart v={v} g={g} /> : <Rules map={g.map} />}
+      </div>
+      {g && s && s.acked && (
+        <nav className="fixed bottom-0 inset-x-0 max-w-md mx-auto tar border-t border-brown/40 grid grid-cols-4" aria-label="Sections">
+          {(['orders', 'secrets', 'chart', 'rules'] as Tab[]).map(t => (
+            <button key={t} onClick={() => setTab(t)} aria-current={tab === t} className={`min-h-14 display text-lg capitalize ${tab === t ? 'text-gold' : 'text-mute'}`}>
+              {t}{t === 'orders' && g.awaiting.includes(me.id) && tab !== 'orders' && <span className="ml-1 inline-block w-2 h-2 rounded-full bg-gold align-middle" />}
+            </button>
+          ))}
+        </nav>
+      )}
+      <Sheet open={opts} onClose={() => setOpts(false)} title="Settings">
+        <Prefs />
+        {!g && <button className="btn w-full mt-4" onClick={async () => { await act('leave'); go('/'); }}>Leave this ship</button>}
+      </Sheet>
+    </Shell>
+  );
+}
+
+/** Buzz the phone when the table starts waiting on this sailor. */
+function useBuzz(v: View) {
+  const waiting = !!v.me && !!v.game?.awaiting.includes(v.me);
+  const was = useRef(false);
+  useEffect(() => { if (waiting && !was.current) { navigator.vibrate?.([60, 40, 60]); sfx.tick(); } was.current = waiting; }, [waiting]);
+}
+
+// ---------- lobby ----------
+
+function Lobby({ v }: { v: View }) {
+  const o = useOrder();
+  const me = v.players.find(p => p.id === v.me)!;
+  const host = v.host === v.me;
+  const set = (s: object) => o.send('settings', { settings: s });
+  const n = v.players.length;
+  const notReady = v.players.filter(p => !p.ready && p.id !== v.host);
+  return (
+    <div className="flex flex-col gap-6">
+      <section>
+        <h2 className="label mb-2">Your emblem</h2>
+        <div className="grid grid-cols-6 gap-2">
+          {Array.from({ length: AVATARS }, (_, a) => {
+            const taken = v.players.some(p => p.avatar === a && p.id !== me.id);
+            return <button key={a} disabled={taken} onClick={() => o.send('avatar', { avatar: a })} aria-pressed={me.avatar === a} aria-label={`Emblem ${a + 1}${taken ? ', taken' : ''}`}
+              className={`aspect-square rounded-full p-0.5 ${me.avatar === a ? 'ring-2 ring-gold' : ''} ${taken ? 'opacity-25' : ''}`}><Avatar n={a} className="w-full h-full text-bone" decorative /></button>;
+          })}
+        </div>
+      </section>
+      {!host && <button className={`btn ${me.ready ? 'btn-solid' : ''}`} onClick={() => o.send('ready', { ready: !me.ready })}>{me.ready ? 'Ready to sail ✓' : 'Mark me ready'}</button>}
+      <section className="parchment rounded-sm p-4 flex flex-col gap-1.5">
+        <span className="label !text-brown">{MAPS[v.settings.map].name} · {n} aboard</span>
+        <p>{crewText(n)}</p>
+        <p className="text-sm text-brown">The TV never shows who is who. Your faction arrives on this phone only.</p>
+      </section>
+      {host ? (
+        <section className="flex flex-col gap-4">
+          <h2 className="display text-2xl">You are the host</h2>
+          <div className="grid grid-cols-2 gap-2">
+            {(Object.keys(MAPS) as MapId[]).map(id => (
+              <button key={id} className={`btn flex-col !items-start text-left py-2 h-auto ${v.settings.map === id ? 'btn-solid' : ''}`} onClick={() => set({ map: id })} aria-pressed={v.settings.map === id}>
+                <span>{MAPS[id].name}</span><span className="font-sans text-xs opacity-80">{MAPS[id].players[0]} to {MAPS[id].players[1]} sailors</span>
+              </button>
+            ))}
+          </div>
+          <label className="flex items-center justify-between">Berths
+            <span className="flex items-center gap-2">
+              <button className="btn min-h-10 w-10 px-0" onClick={() => set({ seats: v.settings.seats - 1 })} disabled={v.settings.seats <= Math.max(MIN_PLAYERS, n)} aria-label="Fewer berths">−</button>
+              <span className="display text-2xl tnum w-8 text-center">{v.settings.seats}</span>
+              <button className="btn min-h-10 w-10 px-0" onClick={() => set({ seats: v.settings.seats + 1 })} disabled={v.settings.seats >= MAX_PLAYERS} aria-label="More berths">+</button>
+            </span>
+          </label>
+          {([['characters', 'Deal character cards'], ['tutorial', 'Tutorial hints'], ['secretBallot', 'House rule: never show who fired in a mutiny']] as const).map(([k, t]) => (
+            <label key={k} className="flex items-center justify-between gap-4 min-h-11">{t}<input type="checkbox" className="w-5 h-5 accent-gold" checked={v.settings[k]} onChange={e => set({ [k]: e.target.checked })} /></label>
+          ))}
+          <ul className="flex flex-col gap-1">
+            {v.players.filter(p => p.id !== me.id).map(p => (
+              <li key={p.id} className="flex items-center gap-3"><Token p={p} className="w-8 h-8" /><span className="flex-1">{p.name} <span className="text-mute text-sm">{p.ready ? 'ready' : 'not ready'}</span></span>
+                <button className="text-sm underline text-mute min-h-10 px-2" onClick={() => o.send('kick', { target: p.id })}>Put ashore</button></li>
+            ))}
+          </ul>
+          <button className="btn btn-blood" disabled={o.busy || n < MIN_PLAYERS || notReady.length > 0} onClick={() => o.send('start')}>
+            {n < MIN_PLAYERS ? `Need ${MIN_PLAYERS - n} more` : notReady.length ? `Waiting on ${notReady.map(p => p.name).join(', ')}` : 'Raise anchor'}
+          </button>
+        </section>
+      ) : <p className="text-mute text-center">{nameOf(v, v.host)} chooses the voyage and raises anchor.</p>}
+      {o.err && <p role="alert" className="text-[#D98A8B]">{o.err}</p>}
+    </div>
+  );
+}
+
+// ---------- secret reveal ----------
+
+function RoleCard({ s, v }: { s: S; v: View }) {
+  const f = roleFaction(s.role);
+  return (
+    <div className="rounded-sm border-2 p-5 flex flex-col items-center text-center gap-3" style={{ borderColor: FACTION[f].color, background: `linear-gradient(${FACTION[f].color}33, transparent)` }}>
+      <FactionSigil faction={f} className="w-28" />
+      <span className="label">You are</span>
+      <h2 className="display text-4xl" style={{ color: FACTION[f].ink }}>{s.role === 'leader' ? 'The Cult Leader' : s.role === 'cultist' ? 'A Cultist' : `A ${ROLE_NAME[s.role]}`}</h2>
+      <p className="text-lg">{FACTION[f].goal}</p>
+      <p className="text-mute">{s.role === 'leader' ? 'You alone perform the Cult\'s rituals. Converts will learn who you are. If you are fed to the Kraken, the Cult wins. Leaping overboard wins nothing.' : FACTION[f].how}</p>
+      {s.startRole === 'pirate' && <div className="w-full border-t border-brown/40 pt-3"><span className="label">Your fellow Pirates</span><p className="display text-2xl">{s.pirates.length ? s.pirates.map(id => nameOf(v, id)).join(', ') : 'You sail alone.'}</p></div>}
+      {s.role === 'cultist' && !s.cult.length && <p className="text-mute border-t border-brown/40 pt-3">You serve the Cult, but you do not know its Leader.</p>}
+      {s.cult.length > 0 && <div className="w-full border-t border-brown/40 pt-3"><span className="label">{s.role === 'leader' ? 'Your converts' : 'Your master'}</span><p className="display text-2xl">{s.cult.map(id => nameOf(v, id)).join(', ')}</p></div>}
+      {s.startRole !== s.role && <p className="text-[#D8C27A]">You began as a {ROLE_NAME[s.startRole]}. The deep has claimed you.</p>}
+    </div>
+  );
+}
+
+function CharacterCard({ id, used }: { id: string; used?: boolean }) {
+  const c = CHARACTER[id];
+  return (
+    <div className="parchment rounded-sm p-4 flex gap-4 items-center">
+      <CharacterArt id={id} className="w-24 shrink-0 text-ink" />
+      <div>
+        <h3 className="display text-2xl leading-tight">{c.name}</h3>
+        <p className="hand text-lg text-brown leading-tight">{c.epithet}</p>
+        <p className="mt-1">{c.text}</p>
+        <p className="text-sm text-brown mt-1">{c.timing}{used ? ' · Revealed' : ''}{c.reusable ? '' : ' · One use'}</p>
+      </div>
+    </div>
+  );
+}
+
+/** Hold to look: keeps a faction off the screen when someone glances over. */
+function Gathering({ v, s }: { v: View; s: S }) {
+  const [open, setOpen] = useState(false);
+  const [seen, setSeen] = useState(false);
+  const o = useOrder();
+  return (
+    <div className="flex flex-col gap-5">
+      <h2 className="display text-3xl text-center">Your secret</h2>
+      <p className="text-center text-mute">Shield the screen, then press and hold the seal.</p>
+      <button className="relative select-none touch-none rounded-sm min-h-[420px]"
+        onPointerDown={() => { setOpen(true); setSeen(true); sfx.card(); }} onPointerUp={() => setOpen(false)} onPointerLeave={() => setOpen(false)} onContextMenu={e => e.preventDefault()}
+        onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { setOpen(o => !o); setSeen(true); } }} aria-label="Hold to reveal your faction">
+        <AnimatePresence mode="wait">
+          {open ? <motion.div key="in" initial={{ rotateY: 90 }} animate={{ rotateY: 0 }} exit={{ rotateY: 90 }} transition={{ duration: .25 }}><RoleCard s={s} v={v} /></motion.div>
+            : <motion.div key="out" initial={{ rotateY: -90 }} animate={{ rotateY: 0 }} exit={{ rotateY: -90 }} transition={{ duration: .25 }}
+              className="border-2 border-brown rounded-sm min-h-[420px] grid place-items-center bg-char2"><div className="flex flex-col items-center gap-3"><Emblem className="w-32 text-bone" decorative /><span className="label">Hold to look</span></div></motion.div>}
+        </AnimatePresence>
+      </button>
+      {s.character && <><h3 className="label">Your character</h3><CharacterCard id={s.character} /></>}
+      {s.acked ? <p className="text-center text-mute">Waiting for the rest of the crew.</p>
+        : <button className="btn btn-solid" disabled={!seen || o.busy} onClick={() => o.send('ack')}>{seen ? 'I have seen it' : 'Look first'}</button>}
+    </div>
+  );
+}
+
+// ---------- orders ----------
+
+function Orders({ v, g, s }: { v: View; g: G; s: S }) {
+  const me = v.me!;
+  const o = useOrder();
+  const meP = v.players.find(p => p.id === me)!;
+  const n = (id: string | null | undefined) => nameOf(v, id);
+  if (v.phase === 'gathering') return <Gathering v={v} s={s} />;
+  if (v.phase === 'over') return <Over v={v} g={g} s={s} />;
+  if (!meP.alive) return <Drowned meP={meP} s={s} v={v} />;
+  const host = v.host === me;
+  const stuck = g.awaiting.length > 0 && g.awaiting.every(id => !v.players.find(p => p.id === id)?.connected);
+  return (
+    <div className="flex flex-col gap-5">
+      <Phase v={v} g={g} s={s} o={o} />
+      {o.err && <p role="alert" className="text-[#D98A8B]">{o.err}</p>}
+      <Ability v={v} s={s} />
+      {host && stuck && <button className="btn" onClick={() => o.send('nudge')}>Hurry absent sailors ({g.awaiting.map(n).join(', ')})</button>}
+      {meP.tongueless && <p className="text-[#D98A8B] text-center">Your tongue is gone. Sounds and gestures only.</p>}
+      {!g.awaiting.includes(me) && <div className="parchment rounded-sm p-1"><Board map={g.map} path={g.path} used={g.used} lastColor={lastColor(g)} className="w-full max-h-[48vh]" /></div>}
+    </div>
+  );
+}
+
+type O = ReturnType<typeof useOrder>;
+const lastColor = (g: G) => { const e = [...g.log].reverse().find(e => e.k === 'sail'); return e?.k === 'sail' ? e.card.color : undefined; };
+
+function Phase({ v, g, s, o }: { v: View; g: G; s: S; o: O }) {
+  const me = v.me!;
+  const n = (id: string | null | undefined) => nameOf(v, id);
+  const cap = g.captain === me;
+  const secs = useCountdown(g.mutiny?.until ?? g.pending?.until);
+  switch (v.phase) {
+    case 'appoint': return cap ? <Appoint v={v} s={s} o={o} /> : <Wait title={`${n(g.captain)} is choosing officers`} text="Argue for the crew you trust." />;
+    case 'loyalty': return cap ? <Wait title="They are deciding your fate" text="The Captain never votes on their own mutiny." /> : <Guns v={v} g={g} s={s} o={o} />;
+    case 'mutiny': return <Wait title={g.mutiny?.result?.success ? 'Mutiny!' : 'The crew holds'} text={`${g.mutiny?.result?.total} guns of ${g.threshold}. Watch the TV. ${secs ?? ''}s`} />;
+    case 'tiebreak': return g.tie!.chooser === me ? (
+      <Pick title="A tie for command" text="Drop one of the tied mutineers from the running." ids={g.tie!.tied} v={v} onPick={id => o.send('tie', { target: id })} busy={o.busy} />
+    ) : <Wait title="A tie for command" text={`${n(g.tie!.chooser)} drops one of ${g.tie!.tied.map(n).join(', ')}.`} />;
+    case 'navigate': return s.hand ? <Hand v={v} g={g} s={s} o={o} /> : <Silence v={v} g={g} filed={s.filed} />;
+    case 'logbook': return s.logbook ? <Steer s={s} o={o} /> : <Wait title={`${n(g.navigator)} holds the logbook`} text="No words, no signals until the course is revealed." />;
+    case 'emergency': return cap ? <Pick title="Man overboard" text="Press a sailor into service as emergency Navigator. Off-duty sailors may serve." ids={s.emergency} v={v} onPick={id => o.send('emergency', { target: id })} busy={o.busy} />
+      : <Wait title="Man overboard" text={`${n(g.captain)} names an emergency Navigator.`} />;
+    case 'reveal': return cap ? (
+      <div className="flex flex-col gap-4">
+        <Logbook slots={[{ hidden: true, caption: 'the course' }]} note="sealed" />
+        <button className="btn btn-blood" disabled={o.busy} onClick={() => o.send('reveal')}>Break the seal and reveal</button>
+      </div>) : <Wait title="The logbook returns" text={`${n(g.captain)} is about to reveal the course.`} />;
+    case 'resolve': return <Resolve v={v} g={g} s={s} o={o} secs={secs} />;
+    default: return <Wait title="The ship sails on" text="" />;
+  }
+}
+
+const Wait = ({ title, text }: { title: string; text: string }) => (
+  <div className="text-center py-10 flex flex-col items-center gap-3"><Emblem className="w-16 text-mute sway" decorative /><h2 className="display text-3xl">{title}</h2>{text && <p className="text-mute">{text}</p>}</div>
+);
+
+function Pick({ title, text, ids, v, onPick, busy, confirm }: { title: string; text: string; ids: string[]; v: View; onPick: (id: string) => void; busy: boolean; confirm?: string }) {
+  const [sel, setSel] = useState<string | null>(null);
+  return (
+    <div className="flex flex-col gap-3">
+      <h2 className="display text-3xl">{title}</h2><p className="text-mute">{text}</p>
+      <ul className="flex flex-col gap-2" role="radiogroup" aria-label={title}>
+        {ids.map(id => { const p = v.players.find(x => x.id === id)!; return (
+          <li key={id}><button role="radio" aria-checked={sel === id} onClick={() => setSel(id)} className={`w-full flex items-center gap-3 px-3 min-h-14 rounded-sm border ${sel === id ? 'border-gold bg-gold/15' : 'border-brown/40'}`}>
+            <Token p={p} className="w-9 h-9" /><span className="display text-xl flex-1 text-left">{p.name}</span>{p.offDuty && <span className="text-sm text-mute italic">off duty</span>}
+          </button></li>); })}
+      </ul>
+      <button className="btn btn-solid" disabled={!sel || busy} onClick={() => sel && onPick(sel)}>{confirm ?? 'Confirm'}{sel ? `: ${nameOf(v, sel)}` : ''}</button>
+    </div>
+  );
+}
+
+function Appoint({ v, s, o }: { v: View; s: S; o: O }) {
+  const [lt, setLt] = useState<string | null>(null);
+  const [nav, setNav] = useState<string | null>(null);
+  const pool = v.players.filter(p => p.alive && p.id !== v.me);
+  const solo = pool.length === 1;
+  const ok = (id: string) => s.eligible.includes(id);
+  return (
+    <div className="flex flex-col gap-3">
+      <h2 className="display text-3xl">Appoint your officers</h2>
+      <p className="text-mute">{solo ? 'Only one sailor is left to take the logbook.' : 'Choose a Lieutenant and a Navigator. Off-duty sailors may not serve.'}</p>
+      <ul className="flex flex-col gap-2">
+        {pool.map(p => (
+          <li key={p.id} className={`flex items-center gap-3 px-3 min-h-14 rounded-sm border border-brown/40 ${ok(p.id) || solo ? '' : 'opacity-45'}`}>
+            <Token p={p} className="w-9 h-9" />
+            <span className="flex-1"><span className="display text-xl">{p.name}</span>{!ok(p.id) && !solo && <span className="block text-sm italic text-mute">{p.offDuty ? 'off duty' : 'barred this round'}</span>}</span>
+            {!solo && <button disabled={!ok(p.id)} onClick={() => { setLt(p.id); if (nav === p.id) setNav(null); }} aria-pressed={lt === p.id} className={`btn min-h-10 px-2 text-sm ${lt === p.id ? 'btn-solid' : ''}`}>Lieut.</button>}
+            <button disabled={!ok(p.id) && !solo} onClick={() => { setNav(p.id); if (lt === p.id) setLt(null); }} aria-pressed={nav === p.id} className={`btn min-h-10 px-2 text-sm ${nav === p.id ? 'btn-gold' : ''}`}>Nav.</button>
+          </li>
+        ))}
+      </ul>
+      <button className="btn btn-solid" disabled={o.busy || !nav || (!solo && !lt)} onClick={() => o.send('appoint', { lieutenant: lt, navigator: nav })}>Announce the team</button>
+    </div>
+  );
+}
+
+function Guns({ v, g, s, o }: { v: View; g: G; s: S; o: O }) {
+  const me = v.players.find(p => p.id === v.me)!;
+  const [n, setN] = useState(0);
+  if (s.commit !== null) return <Wait title={s.commit ? `${s.commit} gun${s.commit > 1 ? 's' : ''} in your fist` : 'Empty fist'} text={`${g.mutiny!.voted.length} of ${v.players.filter(p => p.alive && p.id !== g.captain).length} have decided. The reveal comes together.`} />;
+  return (
+    <div className="flex flex-col gap-4">
+      <h2 className="display text-3xl">A question of loyalty</h2>
+      <p className="text-mute">Captain {nameOf(v, g.captain)} chose {nameOf(v, g.lieutenant)} and {nameOf(v, g.navigator)}. Mutiny needs {g.threshold} guns. Guns in a successful mutiny are spent; the top gun takes command.</p>
+      <div className="flex justify-center gap-3 py-3" role="radiogroup" aria-label="Guns to commit">
+        {Array.from({ length: me.guns + 1 }, (_, k) => (
+          <button key={k} role="radio" aria-checked={n === k} onClick={() => { setN(k); sfx.gun(); }} className={`w-14 h-16 rounded-sm border-2 display text-3xl ${n === k ? 'border-blood bg-blood text-bone' : 'border-brown/60'}`}>{k}</button>
+        ))}
+      </div>
+      <button className={`btn ${n ? 'btn-blood' : 'btn-solid'}`} disabled={o.busy} onClick={() => o.send('commit', { guns: n })}>{n ? `Commit ${n} gun${n > 1 ? 's' : ''}` : 'Stay loyal'}</button>
+    </div>
+  );
+}
+
+function Hand({ v, g, s, o }: { v: View; g: G; s: S; o: O }) {
+  const [sink, setSink] = useState<number | null>(null);
+  if (s.filed) return <Silence v={v} g={g} filed />;
+  const hand = s.hand!;
+  return (
+    <div className="flex flex-col gap-4">
+      <h2 className="display text-3xl">{g.captain === v.me ? 'Captain' : 'Lieutenant'}: choose a card to sink</h2>
+      <p className="text-mute">Tap the card to discard into the Deep Sea. The other goes face down into the logbook. Say nothing, signal nothing.</p>
+      <Logbook title="Your draw" note={sink !== null ? 'sink one' : undefined} slots={hand.map(c => ({ card: c, selected: sink === c.id, onClick: () => { setSink(c.id); sfx.card(); }, caption: sink === null ? undefined : sink === c.id ? 'to the deep' : 'to the logbook' }))} />
+      <button className="btn btn-solid" disabled={sink === null || o.busy} onClick={() => o.send('keep', { discard: sink })}>Sink it, file the other</button>
+    </div>
+  );
+}
+
+function Silence({ v, g, filed }: { v: View; g: G; filed?: boolean }) {
+  return <Wait title={filed ? 'Your card is filed' : 'Silence on deck'} text={`${nameOf(v, g.captain)}${g.lieutenant ? ` and ${nameOf(v, g.lieutenant)}` : ''} are choosing cards. Officers may not speak or signal until the course is revealed.`} />;
+}
+
+function Steer({ s, o }: { s: S; o: O }) {
+  const [sink, setSink] = useState<number | null>(null);
+  const [jump, setJump] = useState(false);
+  return (
+    <div className="flex flex-col gap-4">
+      <h2 className="display text-3xl">Navigator: set the course</h2>
+      <p className="text-mute">Sink one card. The other sails the ship. You cannot tell who filed which.</p>
+      <Logbook slots={s.logbook!.map(c => ({ card: c, selected: sink === c.id, onClick: () => { setSink(c.id); sfx.card(); }, caption: sink === null ? undefined : sink === c.id ? 'sink' : 'sail' }))} />
+      <button className="btn btn-solid" disabled={sink === null || o.busy} onClick={() => o.send('steer', { discard: sink })}>Sink it and return the logbook</button>
+      {!jump ? <button className="btn border-blood text-[#D98A8B]" onClick={() => setJump(true)}>Refuse command…</button> : (
+        <div className="border border-blood rounded-sm p-4 flex flex-col gap-3">
+          <p>Leap overboard: both cards sink, you are out of the game, and you may not speak or reveal anything. You still win if your faction wins.{s.role === 'leader' ? ' The Cult does not win by your leap.' : ''}</p>
+          <div className="grid grid-cols-2 gap-2"><button className="btn" onClick={() => setJump(false)}>Stay aboard</button><button className="btn btn-blood" disabled={o.busy} onClick={() => o.send('jump')}>Leap</button></div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Resolve({ v, g, s, o, secs }: { v: View; g: G; s: S; o: O; secs: number | null }) {
+  const me = v.me!, p = g.pending;
+  const others = v.players.filter(x => x.alive && x.id !== me).map(x => x.id);
+  if (!p) return <Wait title="The ship sails on" text="" />;
+  if (p.k === 'ritual') return <Rite v={v} s={s} o={o} ritual={p.ritual!} secs={secs} />;
+  if (p.by !== me) return <Wait title={p.k in MAP_ACTION ? MAP_ACTION[p.k as keyof typeof MAP_ACTION].name : p.k.startsWith('mermaid') ? 'The Mermaid' : 'The Telescope'} text={`${nameOf(v, p.by)} is deciding.`} />;
+  if (p.k === 'mermaid-look' || p.k === 'telescope-look') {
+    const last = [...s.notes].reverse().find(x => x.k === (p.k === 'mermaid-look' ? 'mermaid' : 'telescope'));
+    const cards = last?.k === 'mermaid' ? last.cards : last?.k === 'telescope' ? [last.card] : [];
+    return (
+      <div className="flex flex-col gap-4">
+        <h2 className="display text-3xl">{p.k === 'mermaid-look' ? 'The Mermaid\'s song' : 'Through the Telescope'}</h2>
+        <p className="text-mute">{p.k === 'mermaid-look' ? 'The last cards sunk into the Deep Sea. Tell the crew what you saw, or lie.' : 'The top card of the deck. Leave it, or sink it into the Deep Sea.'}</p>
+        <div className="flex gap-3 justify-center">{cards.map(c => <Card key={c.id} card={c} small={cards.length > 1} />)}{!cards.length && <p>The Deep Sea is empty.</p>}</div>
+        {p.k === 'mermaid-look' ? <button className="btn btn-solid" onClick={() => o.send('look')}>Close your eyes</button> : (
+          <div className="grid grid-cols-2 gap-2"><button className="btn btn-solid" onClick={() => o.send('look', { sink: false })}>Leave it</button><button className="btn btn-blood" onClick={() => o.send('look', { sink: true })}>Sink it</button></div>
+        )}
+      </div>
+    );
+  }
+  const what = p.k in MAP_ACTION ? MAP_ACTION[p.k as keyof typeof MAP_ACTION] : { name: CARD_NAME[p.k as 'mermaid'], text: p.k === 'mermaid' ? 'Choose who hears the Mermaid: they see the last three sunk cards.' : 'Choose who looks through the Telescope at the top card.' };
+  return <Pick title={what.name} text={what.text} ids={others} v={v} busy={o.busy} confirm={p.k === 'feed' ? 'Feed them to the Kraken' : 'Choose'} onPick={id => o.send('target', { target: id })} />;
+}
+
+/** Everyone sees a ritual screen for the same time, so the Leader's phone looks like any other. */
+function Rite({ v, s, o, ritual, secs }: { v: View; s: S; o: O; ritual: 'conversion' | 'stash' | 'cultsearch'; secs: number | null }) {
+  const [gifts, setGifts] = useState<Record<string, number>>({});
+  const leading = s.role === 'leader' && v.players.find(p => p.id === v.me)?.alive;
+  const total = Object.values(gifts).reduce((a, b) => a + b, 0);
+  const head = <div className="flex flex-col items-center text-center gap-2"><RitualArt ritual={ritual} className="w-24 text-gold" decorative /><h2 className="display text-3xl">{RITUAL[ritual].name}</h2><p className="text-mute">{RITUAL[ritual].text}</p><p className="display text-2xl tnum">{secs ?? 0}s</p></div>;
+  if (!leading) return <div className="flex flex-col gap-4">{head}<p className="text-center">Keep your phone low and your face still. The Cult works in silence.</p></div>;
+  if (ritual === 'conversion') return (
+    <div className="flex flex-col gap-4">{head}
+      {s.choice ? <p className="text-center text-[#D8C27A]">{nameOf(v, s.choice as string)} will be claimed when the ritual ends.</p> : null}
+      <Pick title="Claim a soul" text="Searched and flogged sailors cannot be claimed." ids={s.convertible} v={v} busy={o.busy} confirm="Convert" onPick={id => o.send('ritual', { choice: id })} />
+    </div>);
+  if (ritual === 'stash') return (
+    <div className="flex flex-col gap-3">{head}
+      <ul className="flex flex-col gap-2">{v.players.filter(p => p.alive).map(p => (
+        <li key={p.id} className="flex items-center gap-3"><Token p={p} className="w-8 h-8" /><span className="flex-1">{p.name}</span>
+          <button className="btn min-h-10 w-10 px-0" disabled={!gifts[p.id]} onClick={() => setGifts(g => ({ ...g, [p.id]: (g[p.id] ?? 0) - 1 }))}>−</button>
+          <span className="display text-xl w-6 text-center tnum">{gifts[p.id] ?? 0}</span>
+          <button className="btn min-h-10 w-10 px-0" disabled={total >= 3} onClick={() => setGifts(g => ({ ...g, [p.id]: (g[p.id] ?? 0) + 1 }))}>+</button></li>
+      ))}</ul>
+      <button className="btn btn-gold" disabled={o.busy || !total} onClick={() => o.send('ritual', { choice: Object.fromEntries(Object.entries(gifts).filter(([, n]) => n > 0)) })}>Hide {total} gun{total === 1 ? '' : 's'}</button>
+      {s.choice ? <p className="text-center text-[#D8C27A]">Your gifts are set. They arrive when the ritual ends.</p> : null}
+    </div>);
+  return <div className="flex flex-col gap-4">{head}<p className="text-center text-[#D8C27A]">When the ritual ends, the faces of this navigation team will be shown to you in your secrets.</p></div>;
+}
+
+function Ability({ v, s }: { v: View; s: S }) {
+  const o = useOrder();
+  const [open, setOpen] = useState(false);
+  const [t, setT] = useState<string | null>(null);
+  const def = s.character ? CHARACTER[s.character] : null;
+  if (!def || !def.phases.includes(v.phase) || (s.charRevealed && !def.reusable)) return null;
+  const targets = v.players.filter(p => p.id !== v.me && (def.target === 'crew' ? p.alive : def.target === 'armed-crew' ? p.alive && p.guns > 0 : def.target === 'silenced' ? p.alive && p.tongueless : def.target === 'drowned' ? !p.alive : false));
+  if (def.target !== 'none' && !targets.length) return null;
+  return (
+    <section className="border border-gold/60 rounded-sm p-3">
+      {!open ? <button className="w-full flex items-center gap-3 text-left" onClick={() => setOpen(true)}><CharacterArt id={def.id} className="w-12 text-gold" decorative /><span className="flex-1"><span className="display text-xl block">Play the {def.name}</span><span className="text-sm text-mute">Reveals your character to everyone.</span></span></button> : (
+        <div className="flex flex-col gap-3">
+          <CharacterCard id={def.id} />
+          {def.target !== 'none' && <div className="flex flex-wrap gap-2">{targets.map(p => <button key={p.id} className={`btn min-h-10 text-base ${t === p.id ? 'btn-solid' : ''}`} onClick={() => setT(p.id)}>{p.name}</button>)}</div>}
+          <div className="grid grid-cols-2 gap-2">
+            <button className="btn" onClick={() => setOpen(false)}>Not yet</button>
+            {def.choices ? def.choices.map(c => <button key={c.id} className="btn btn-gold col-span-2" disabled={o.busy} onClick={async () => { if (await o.send('ability', { choice: c.id })) setOpen(false); }}>{c.label}</button>)
+              : <button className="btn btn-gold" disabled={o.busy || (def.target !== 'none' && !t)} onClick={async () => { if (await o.send('ability', { target: t })) setOpen(false); }}>Reveal &amp; use</button>}
+          </div>
+          {o.err && <p role="alert" className="text-[#D98A8B]">{o.err}</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Drowned({ meP, s, v }: { meP: View['players'][number]; s: S; v: View }) {
+  return (
+    <div className="text-center py-8 flex flex-col items-center gap-4">
+      <Kraken className="w-48 text-mute" decorative />
+      <h2 className="display text-3xl">{meP.fate === 'fed' ? 'You were fed to the Kraken' : 'You went over the rail'}</h2>
+      <p className="text-mute">You may not speak or reveal your faction. If {FACTION[roleFaction(s.role)].name.toLowerCase()} win, so do you.</p>
+      <p className="text-mute">{v.game?.round ? `Watch ${v.game.round}` : ''}</p>
+    </div>
+  );
+}
+
+function Over({ v, g, s }: { v: View; g: G; s: S }) {
+  const o = useOrder();
+  const won = g.reveal!.winners.includes(v.me!);
+  useEffect(() => { won ? sfx.victory() : sfx.defeat(); }, [won]);
+  return (
+    <div className="flex flex-col items-center text-center gap-4 py-6">
+      <FactionSigil faction={g.result!.winner} className="w-28" />
+      <h2 className="display text-4xl" style={{ color: FACTION[g.result!.winner].ink }}>{won ? 'Victory' : 'Defeat'}</h2>
+      <p className="text-lg">{FACTION[g.result!.winner].name} win. {g.result!.reason}</p>
+      <p className="text-mute">You were {s.role === 'leader' ? 'the Cult Leader' : `a ${ROLE_NAME[s.role]}`}{s.startRole !== s.role ? `, once a ${ROLE_NAME[s.startRole]}` : ''}. Every allegiance is on the TV.</p>
+      {v.host === v.me && <button className="btn btn-solid w-full" disabled={o.busy} onClick={() => o.send('rematch')}>Rematch: back to port</button>}
+    </div>
+  );
+}
+
+// ---------- secrets / chart / rules ----------
+
+function noteText(v: View, n: NoteEntry): ReactNode {
+  const p = (id: string) => nameOf(v, id);
+  switch (n.k) {
+    case 'cabin': return <>You searched {p(n.target)}: <FactionTag f={roleFaction(n.role)} label={ROLE_NAME[n.role]} /></>;
+    case 'mermaid': return <>The Mermaid showed you: {n.cards.map(c => DIR[c.color]).join(', ') || 'nothing'}</>;
+    case 'telescope': return <>Through the Telescope: {DIR[n.card.color]} ({CARD_NAME[n.card.action]}){n.sunk ? ', which you sank' : n.sunk === false ? ', which you left' : ''}</>;
+    case 'cultsearch': return <>Your vision of the team: {n.seen.map(x => <span key={x.id} className="mr-1">{p(x.id)} <FactionTag f={roleFaction(x.role)} label={ROLE_NAME[x.role]} /></span>)}</>;
+    case 'converted': return <>You were claimed by the Cult. Your master is {p(n.leader)}.</>;
+    case 'convert': return <>You claimed {p(n.target)} for the Cult.</>;
+    case 'gift': return <>{n.n} gun{n.n > 1 ? 's' : ''} appeared in your sea bag. Someone wants you armed.</>;
+    case 'stashed': return <>You hid guns: {Object.entries(n.gifts).map(([id, k]) => `${p(id)} ${k}`).join(', ')}</>;
+    case 'confess': return <>{p(n.target)} is not {FACTION[n.notA].one === 'Cult' ? 'of the Cult' : `a ${FACTION[n.notA].one}`}.</>;
+    case 'dive': return <>On the sea floor: {n.cards.map(c => DIR[c.color]).join(', ') || 'nothing'}</>;
+    case 'lookout': return <>Coming up next: {n.cards.map(c => DIR[c.color]).join(', then ')}</>;
+    case 'bilge': return <>The Navigator sank: {DIR[n.card.color]} ({CARD_NAME[n.card.action]})</>;
+    case 'grave': return <>{p(n.target)} was <FactionTag f={roleFaction(n.role)} label={ROLE_NAME[n.role]} /></>;
+    case 'stars': return <>{n.pirates} Pirate{n.pirates === 1 ? '' : 's'} sailed from the harbour.</>;
+  }
+}
+
+function Secrets({ v, s }: { v: View; s: S }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="flex flex-col gap-5">
+      {show ? <RoleCard s={s} v={v} /> : <button className="btn" onClick={() => setShow(true)}>Show my faction</button>}
+      {show && <button className="btn" onClick={() => setShow(false)}>Hide it</button>}
+      {s.character && <CharacterCard id={s.character} used={s.charRevealed} />}
+      <section>
+        <h2 className="label mb-2">What you have learned</h2>
+        {s.notes.length ? <ol className="flex flex-col gap-2">{s.notes.map((n, i) => <li key={i} className="border-l-2 border-gold/60 pl-3"><span className="text-xs text-brown block">Watch {n.round}</span>{noteText(v, n)}</li>)}</ol>
+          : <p className="text-mute">Nothing yet. Secrets you learn are kept here and only here.</p>}
+      </section>
+    </div>
+  );
+}
+
+function Chart({ v, g }: { v: View; g: G }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="parchment rounded-sm p-1"><Board map={g.map} path={g.path} used={g.used} lastColor={lastColor(g)} className="w-full max-h-[60vh]" /></div>
+      <ul className="flex flex-col gap-1">
+        {v.players.map(p => (
+          <li key={p.id} className="flex items-center gap-2 text-sm">
+            <Token p={p} className="w-7 h-7" /><span className={`flex-1 ${p.alive ? '' : 'line-through text-mute'}`}>{p.name}</span>
+            {p.resume.map((c, i) => <span key={i} className="w-3 h-4 rounded-[2px]" style={{ background: CARD_COLOR[c.color] }} title={DIR[c.color]} />)}
+            <span className="text-mute tnum w-14 text-right">{p.guns} guns</span>
+          </li>
+        ))}
+      </ul>
+      <ol className="flex flex-col gap-1 text-sm text-mute">{g.log.slice(-12).reverse().map((e, i) => <li key={i}><span className="text-brown mr-2 tnum">{e.round}</span>{narrate(v, e)}</li>)}</ol>
+    </div>
+  );
+}
+
+export function Rules({ map }: { map?: MapId }) {
+  return (
+    <div className="flex flex-col gap-5">
+      <section className="grid gap-2">{(['sailor', 'pirate', 'cult'] as const).map(f => (
+        <div key={f} className="flex gap-3 items-start border border-brown/40 rounded-sm p-3"><span style={{ color: FACTION[f].ink }}><FactionSigil faction={f} className="w-10 shrink-0" decorative /></span>
+          <div><h3 className="display text-xl" style={{ color: FACTION[f].ink }}>{FACTION[f].name}</h3><p className="text-sm">{FACTION[f].goal} {FACTION[f].how}</p></div></div>
+      ))}</section>
+      <ol className="flex flex-col gap-3">{TUTORIAL.map((t, i) => <li key={i}><b className="display text-lg">{t.title}.</b> <span className="text-mute">{t.body}</span></li>)}</ol>
+      {map && <div><h3 className="label mb-2">On this chart</h3><Legend map={map} /></div>}
+      <section>
+        <h3 className="label mb-2">Characters</h3>
+        <ul className="flex flex-col gap-2 text-sm">{CHARACTERS.filter(c => c.id !== 'captain').map(c => <li key={c.id} className="flex gap-3 items-center"><CharacterArt id={c.id} className="w-10 shrink-0 text-bone" decorative /><span><b className="display text-base">{c.name}:</b> {c.text} <i className="text-mute">{c.timing}</i></span></li>)}</ul>
+      </section>
+      <p className="text-sm text-mute"><ActionIcon action="feed" className="inline w-4 text-mute" decorative /> Card actions: Drunk passes command clockwise to the fewest résumé cards. Disarmed and Armed take or give the Navigator a gun. Mermaid and Telescope let a chosen sailor peek. Cult Uprising reveals a ritual.</p>
+    </div>
+  );
+}

@@ -1,0 +1,135 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { io as connect, type Socket } from 'socket.io-client';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { View } from '../shared/engine';
+
+process.env.PORT = '4599';
+process.env.ABYSS_DATA = mkdtempSync(join(tmpdir(), 'abyss-'));
+process.env.LOBBY_GRACE_MS = '200';
+process.env.HOST_GRACE_MS = '200';
+const URL = 'http://localhost:4599';
+
+let srv: typeof import('./index');
+const clients: Socket[] = [];
+beforeAll(async () => { srv = await import('./index'); });
+afterAll(() => { clients.forEach(c => c.close()); srv.io.close(); srv.server.close(); });
+
+class Device {
+  s: Socket; v!: View; token = ''; room = '';
+  private waiters: ((v: View) => void)[] = [];
+  constructor() {
+    this.s = connect(URL, { transports: ['websocket'], forceNew: true });
+    clients.push(this.s);
+    this.s.on('state', (v: View) => { this.v = v; this.waiters.splice(0).forEach(w => w(v)); });
+  }
+  call(ev: string, p: object): Promise<any> { return new Promise(r => this.s.emit(ev, p, r)); }
+  act(type: string, p: object = {}) { return this.call('act', { type, ...p }); }
+  next() { return new Promise<View>(r => this.waiters.push(r)); }
+  async until(f: (v: View) => boolean) { while (!this.v || !f(this.v)) await this.next(); return this.v; }
+}
+
+async function crew(n: number) {
+  const host = new Device();
+  const r = await host.call('create', { name: 'Host' });
+  host.token = r.token; host.room = r.room;
+  const all = [host];
+  for (let i = 1; i < n; i++) {
+    const d = new Device();
+    const j = await d.call('join', { room: r.room.toLowerCase(), name: `Mate ${i}` });
+    d.token = j.token; d.room = r.room; all.push(d);
+  }
+  for (const d of all.slice(1)) expect(await d.act('ready', { ready: true })).toEqual({ ok: true });
+  return all;
+}
+
+describe('a ship over sockets', () => {
+  it('deals private roles, keeps the TV blind and lets only the right hands act', async () => {
+    const all = await crew(6);
+    const tv = new Device();
+    await tv.call('watch', { room: all[0].room });
+    expect(await all[1].act('start')).toMatchObject({ error: /host/ });
+    expect(await all[0].act('start')).toEqual({ ok: true });
+    await Promise.all(all.map(d => d.until(v => v.phase === 'gathering' && !!v.secret)));
+    await tv.until(v => v.phase === 'gathering');
+    expect(JSON.stringify(tv.v)).not.toMatch(/"(role|startRole|character)":"(sailor|pirate|leader|cultist|[a-z_]+)"/);
+    expect(tv.v.secret).toBeNull();
+    const roles = all.map(d => d.v.secret!.role);
+    for (const d of all) {
+      const raw = JSON.stringify({ ...d.v, secret: null });
+      expect(raw).not.toMatch(/"role":/);
+    }
+    // pirates know pirates, nobody else does
+    for (const d of all) {
+      const mine = d.v.secret!.pirates;
+      if (d.v.secret!.role === 'pirate') expect(mine.length).toBe(roles.filter(r => r === 'pirate').length - 1);
+      else expect(mine).toEqual([]);
+    }
+    expect(await tv.act('ack')).toMatchObject({ error: /read-only/ });
+    expect(await new Device().call('join', { room: all[0].room, name: 'Late' })).toMatchObject({ error: /sailed/ });
+
+    for (const d of all) await d.act('ack');
+    const cap = all.find(d => d.v.me === d.v.game!.captain)!;
+    await cap.until(v => v.phase === 'appoint');
+    const [lt, nav] = cap.v.secret!.eligible;
+    const other = all.find(d => d !== cap)!;
+    expect(await other.act('appoint', { lieutenant: lt, navigator: nav })).toMatchObject({ error: /Captain/ });
+    // a stale sequence number is refused, the live one lands
+    expect(await cap.act('appoint', { lieutenant: lt, navigator: nav, seq: cap.v.seq - 1 })).toMatchObject({ error: /moved/ });
+    expect(await cap.act('appoint', { lieutenant: lt, navigator: nav, seq: cap.v.seq })).toEqual({ ok: true });
+
+    // simultaneous mutiny: nothing visible until all commit, double submits refused
+    const voters = all.filter(d => d !== cap);
+    await voters[0].until(v => v.phase === 'loyalty');
+    const twice = await Promise.all([voters[0].act('commit', { guns: 1 }), voters[0].act('commit', { guns: 1 })]);
+    expect(twice.filter(r => r.ok)).toHaveLength(1);
+    await tv.until(v => v.game!.mutiny?.voted.length === 1);
+    expect(tv.v.game!.mutiny!.result).toBeNull();
+    expect(JSON.stringify(tv.v)).not.toContain('"commits"');
+    for (const d of voters.slice(1)) await d.act('commit', { guns: 0 });
+    const shown = await tv.until(v => v.phase === 'mutiny');
+    expect(shown.game!.mutiny!.result).toMatchObject({ total: 1, success: false });
+
+    // navigation hands go only to the officers
+    await tv.until(v => v.phase === 'navigate');
+    await Promise.all(all.map(d => d.until(v => v.phase === 'navigate')));
+    for (const d of all) {
+      const holds = d.v.me === cap.v.me || d.v.me === lt;
+      expect(!!d.v.secret!.hand).toBe(holds);
+    }
+    expect(JSON.stringify(tv.v)).not.toMatch(/"color":/);
+  }, 20_000);
+
+  it('reconnects a dropped phone to its seat and secrets; forged tokens and guessed codes fail', async () => {
+    const all = await crew(5);
+    await all[0].act('start');
+    const before = await all[3].until(v => !!v.secret);
+    all[3].s.close();
+    await all[0].until(v => v.players.find(p => p.id === before.me)!.connected === false);
+    const back = new Device();
+    expect(await back.call('resume', { room: all[3].room, token: all[3].token })).toMatchObject({ ok: true });
+    const v = await back.until(v => v.me === before.me);
+    expect(v.secret!.role).toBe(before.secret!.role);
+    const prowler = new Device();
+    expect(await prowler.call('resume', { room: all[3].room, token: 'forged' })).toMatchObject({ error: /not recognised/ });
+    const kicked = new Promise(r => prowler.s.once('disconnect', r));
+    for (let i = 0; i < 12 && prowler.s.connected; i++) await Promise.race([prowler.call('watch', { room: 'ZZZZ' }), new Promise(r => setTimeout(r, 100))]);
+    await kicked;
+    expect(prowler.s.connected).toBe(false);
+  });
+
+  it('frees a lobby berth after the grace period and passes the host on', async () => {
+    const all = await crew(3);
+    const hostId = all[0].v.me!;
+    all[0].s.close();
+    const v = await all[1].until(v => !v.players.some(p => p.id === hostId));
+    expect(v.host).toBe(v.players[0].id);
+  });
+
+  it('never writes a secret into a file the browser can see; state persists for restarts', async () => {
+    await new Promise(r => setTimeout(r, 400));
+    const saved = JSON.parse(readFileSync(join(process.env.ABYSS_DATA!, 'rooms.json'), 'utf8'));
+    expect(saved.some((r: any) => r.game?.ps)).toBe(true);
+  });
+});

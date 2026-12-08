@@ -1,0 +1,130 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { motion } from 'motion/react';
+import qrcode from 'qrcode-generator';
+import type { Faction, NavCard, View } from '../shared/engine';
+import { Avatar, CardArt, FactionSigil, Seal } from './art';
+import { FACTION, CARD_NAME, DIR } from './text';
+import { usePrefs, setPrefs } from './prefs';
+import { startAmbience, stopAmbience } from './sound';
+
+export const CARD_COLOR = { red: '#8F3739', blue: '#557B83', yellow: '#B39A50' } as const;
+
+/** Faction badge: sigil shape + name + colour, so colour is never the only cue. */
+export const FactionTag = ({ f, label, className = '' }: { f: Faction; label?: string; className?: string }) => (
+  <span className={`tag ${className}`} style={{ background: FACTION[f].color, color: f === 'cult' ? '#211C1D' : '#E9E0D0' }}>
+    <FactionSigil faction={f} className="w-4 h-4" decorative />{label ?? FACTION[f].one}
+  </span>
+);
+
+/** A navigation card. Direction is written and drawn, not just coloured. */
+export function Card({ card, hidden, small, selected, onClick, label }: { card?: NavCard | null; hidden?: boolean; small?: boolean; selected?: boolean; onClick?: () => void; label?: string }) {
+  const w = small ? 'w-16 h-24' : 'w-[42vw] max-w-40 aspect-[2/3]';
+  const body = !card || hidden ? (
+    <div className={`${w} rounded-md border-2 border-brown bg-char2 grid place-items-center shadow-lg`} aria-label={label ?? 'Face-down card'}>
+      <div className="w-[70%] h-[80%] rounded border border-brown/60 grid place-items-center text-brown"><FactionSigil faction="cult" className="w-1/2 opacity-40" decorative /></div>
+    </div>
+  ) : (
+    <div className={`${w} parchment rounded-md flex flex-col overflow-hidden shadow-lg ${selected ? 'ring-4 ring-blood -translate-y-1' : ''} transition-transform`} aria-label={`${DIR[card.color]}, ${CARD_NAME[card.action]}`}>
+      <div className="flex items-center justify-between px-2 py-1 text-bone" style={{ background: CARD_COLOR[card.color] }}>
+        <span className={`display ${small ? 'text-[11px]' : 'text-base'}`}>{DIR[card.color].toUpperCase()}</span>
+        <Arrow color={card.color} className={small ? 'w-3' : 'w-5'} />
+      </div>
+      <div className="flex-1 grid place-items-center p-2"><CardArt action={card.action} className={small ? 'w-9' : 'w-[70%]'} decorative /></div>
+      <div className={`display text-center pb-1.5 ${small ? 'text-[10px]' : 'text-sm'}`}>{CARD_NAME[card.action]}</div>
+    </div>
+  );
+  if (!onClick) return body;
+  return <motion.button type="button" whileTap={{ scale: .96 }} onClick={onClick} aria-pressed={selected} className="rounded-md">{body}</motion.button>;
+}
+
+export const Arrow = ({ color, className = '' }: { color: 'red' | 'blue' | 'yellow'; className?: string }) => (
+  <svg viewBox="0 0 20 20" className={className} aria-hidden style={{ rotate: color === 'red' ? '-60deg' : color === 'blue' ? '60deg' : '0deg' }}>
+    <path d="M10 2 L16 10 H12 V18 H8 V10 H4 Z" fill="currentColor" />
+  </svg>
+);
+
+/**
+ * The Captain's Logbook. Two slots under a wax seal; each slot is empty, face down or face up.
+ * Every screen uses it, and each passes only what that screen is allowed to see.
+ */
+export function Logbook({ slots, title, note, children, className = '' }: {
+  slots: { card?: NavCard | null; hidden?: boolean; caption?: string; selected?: boolean; onClick?: () => void }[];
+  title?: string; note?: string; children?: ReactNode; className?: string;
+}) {
+  return (
+    <section className={`parchment relative rounded-sm px-5 pt-6 pb-5 ${className}`} aria-label="The Captain's Logbook">
+      <div className="absolute inset-y-3 left-1/2 w-px bg-brown/40" aria-hidden />
+      <Seal className="absolute -top-5 left-1/2 -translate-x-1/2 w-12" decorative />
+      <header className="flex items-baseline justify-between gap-3">
+        <h3 className="display text-lg">{title ?? 'Captain\'s Logbook'}</h3>
+        {note && <span className="hand text-xl text-brown leading-none">{note}</span>}
+      </header>
+      <div className="mt-3 flex justify-around gap-4">
+        {slots.map((s, i) => (
+          <div key={i} className="flex flex-col items-center gap-1.5">
+            {s.card || s.hidden ? <Card card={s.card} hidden={s.hidden} selected={s.selected} onClick={s.onClick} small={!s.onClick} />
+              : <div className="w-16 h-24 rounded-md border-2 border-dashed border-brown/50 grid place-items-center hand text-brown text-lg">empty</div>}
+            {s.caption && <span className="hand text-lg text-brown leading-none">{s.caption}</span>}
+          </div>
+        ))}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function JoinQR({ url, className = '' }: { url: string; className?: string }) {
+  const qr = useMemo(() => { const q = qrcode(0, 'M'); q.addData(url); q.make(); return q; }, [url]);
+  const n = qr.getModuleCount();
+  const d = useMemo(() => { let p = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) p += `M${c} ${r}h1v1h-1z`; return p; }, [qr, n]);
+  return (
+    <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} className={`bg-bone rounded-sm ${className}`} role="img" aria-label={`QR code to board at ${url}`} shapeRendering="crispEdges">
+      <path d={d} fill="#211C1D" />
+    </svg>
+  );
+}
+
+export const Token = ({ p, className = 'w-10 h-10' }: { p: View['players'][number]; className?: string }) => (
+  <span className={`relative inline-grid shrink-0 ${className} ${p.alive ? '' : 'opacity-40 grayscale'}`}>
+    <Avatar n={p.avatar} className="w-full h-full text-bone" decorative />
+    {!p.connected && <span className="absolute -right-0.5 -bottom-0.5 w-3 h-3 rounded-full bg-blood border-2 border-char" title="Disconnected" />}
+  </span>
+);
+
+/** Seconds left until a server deadline, ticking locally. */
+export function useCountdown(until: number | null | undefined) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { if (!until) return; const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, [until]);
+  return until ? Math.max(0, Math.ceil((until - now) / 1000)) : null;
+}
+
+export function Prefs({ ink = false, tv = false }: { ink?: boolean; tv?: boolean }) {
+  const p = usePrefs();
+  const row = 'flex items-center justify-between gap-4 min-h-11';
+  return (
+    <div className={`flex flex-col gap-1 ${ink ? 'text-ink' : ''}`}>
+      <label className={row}><span>Sound</span><input type="checkbox" className="w-5 h-5 accent-gold" checked={!p.mute} onChange={e => { setPrefs({ mute: !e.target.checked }); if (!e.target.checked) stopAmbience(); else if (tv) startAmbience(); }} /></label>
+      {tv && <label className={row}><span>Sea ambience</span><input type="checkbox" className="w-5 h-5 accent-gold" checked={p.ambient} onChange={e => { setPrefs({ ambient: e.target.checked }); e.target.checked ? startAmbience() : stopAmbience(); }} /></label>}
+      <label className={row}><span>Effects volume</span><input type="range" min={0} max={1} step={0.1} value={p.fx} onChange={e => setPrefs({ fx: +e.target.value })} className="w-36 accent-gold" aria-label="Effects volume" /></label>
+      <label className={row}><span>Reduced motion</span><input type="checkbox" className="w-5 h-5 accent-gold" checked={p.motion === 'reduce'} onChange={e => setPrefs({ motion: e.target.checked ? 'reduce' : 'auto' })} /></label>
+      <label className={row}><span>High contrast</span><input type="checkbox" className="w-5 h-5 accent-gold" checked={p.contrast === 'high'} onChange={e => setPrefs({ contrast: e.target.checked ? 'high' : 'normal' })} /></label>
+    </div>
+  );
+}
+
+export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center" onClick={onClose}>
+      <motion.div role="dialog" aria-modal aria-label={title} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
+        className="tar w-full sm:max-w-lg max-h-[88dvh] overflow-y-auto rounded-t-lg sm:rounded-lg border border-brown/50 p-5" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="display text-2xl">{title}</h2>
+          <button className="btn min-h-10 px-3" onClick={onClose} autoFocus>Close</button>
+        </div>
+        {children}
+      </motion.div>
+    </div>
+  );
+}

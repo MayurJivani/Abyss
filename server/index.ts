@@ -1,0 +1,197 @@
+import express from 'express';
+import { createServer } from 'node:http';
+import { randomUUID, randomInt } from 'node:crypto';
+import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { Server, type Socket } from 'socket.io';
+import * as E from '../shared/engine';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const DATA = process.env.ABYSS_DATA ?? join(root, 'data');
+const FILE = join(DATA, 'rooms.json');
+const PORT = Number(process.env.PORT ?? 4511);
+const LOBBY_GRACE_MS = Number(process.env.LOBBY_GRACE_MS ?? 30_000);
+const HOST_GRACE_MS = Number(process.env.HOST_GRACE_MS ?? 45_000);
+const ROOM_TTL_MS = 12 * 3600_000;
+// Secrets come from a CSPRNG so nobody can predict a deal from earlier ones.
+const rng: E.Rng = () => randomInt(0, 2 ** 48 - 1) / (2 ** 48 - 1);
+
+type Stored = E.Room & { touched: number };
+const rooms = new Map<string, Stored>();
+mkdirSync(DATA, { recursive: true });
+if (existsSync(FILE)) {
+  for (const r of JSON.parse(readFileSync(FILE, 'utf8')) as Stored[]) {
+    r.players.forEach(p => (p.connected = false)); // sockets died with the old process
+    rooms.set(r.code, r);
+  }
+}
+
+let saveTimer: NodeJS.Timeout | null = null;
+const save = () => {
+  saveTimer ??= setTimeout(() => {
+    saveTimer = null;
+    const cutoff = Date.now() - ROOM_TTL_MS;
+    for (const [k, r] of rooms) if (r.touched < cutoff) rooms.delete(k);
+    writeFileSync(FILE + '.tmp', JSON.stringify([...rooms.values()]), { mode: 0o600 });
+    renameSync(FILE + '.tmp', FILE);
+  }, 250);
+};
+
+const app = express();
+app.disable('x-powered-by');
+const server = createServer(app);
+const io = new Server(server, { maxHttpBufferSize: 8_000, cors: process.env.NODE_ENV === 'production' ? undefined : { origin: true } });
+
+app.get('/healthz', (_q, s) => { s.json({ ok: true }); }); // no room count: nothing to enumerate
+const dist = join(root, 'dist');
+if (existsSync(dist)) {
+  app.use(express.static(dist, { maxAge: '1h', index: false }));
+  app.get(/.*/, (_q, s) => s.sendFile(join(dist, 'index.html')));
+}
+
+interface Seat { room: string; pid: string | null; hits: number[]; misses: number }
+const seat = (s: Socket) => s.data as Seat;
+
+/** Every device gets only its own view: secrets never go out on a room-wide emit. */
+async function broadcast(room: Stored) {
+  room.touched = Date.now();
+  room.seq++;
+  save();
+  arm(room);
+  for (const s of await io.in(room.code).fetchSockets()) s.emit('state', E.view(room, (s.data as Seat).pid));
+}
+
+const timers = new Map<string, NodeJS.Timeout>();
+function arm(room: Stored) {
+  const at = E.deadline(room.game);
+  clearTimeout(timers.get(room.code));
+  if (at === null) return void timers.delete(room.code);
+  timers.set(room.code, setTimeout(() => { if (E.tick(room, Date.now(), rng)) broadcast(room); }, Math.max(0, at - Date.now()) + 50));
+}
+rooms.forEach(arm);
+
+const hostTimers = new Map<string, NodeJS.Timeout>();
+function watchHost(room: Stored) {
+  clearTimeout(hostTimers.get(room.code));
+  hostTimers.set(room.code, setTimeout(() => { const h = room.host; E.rehost(room); if (room.host !== h) broadcast(room); }, HOST_GRACE_MS));
+}
+
+const newCode = () => { let c; do c = E.roomCode(rng); while (rooms.has(c)); return c; };
+const clean = (v: unknown) => String(v ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+type Ack = (r: unknown) => void;
+const RATE = { window: 10_000, max: 40 }, MAX_MISSES = 8;
+
+io.on('connection', socket => {
+  socket.data = { room: '', pid: null, hits: [], misses: 0 } satisfies Seat;
+
+  const handle = (fn: (p: any) => unknown) => async (payload: any, ack?: Ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    const s = seat(socket), now = Date.now();
+    s.hits = s.hits.filter(t => t > now - RATE.window);
+    if (s.hits.push(now) > RATE.max) return reply({ error: 'Easy, sailor. Too many orders at once.' });
+    try { reply({ ok: true, ...((await fn(payload && typeof payload === 'object' ? payload : {})) as object) }); }
+    catch (e) {
+      if (e instanceof E.RuleError) return reply({ error: e.message });
+      console.error(e);
+      reply({ error: 'The ship lurched. Try again.' });
+    }
+  };
+  // guessing room codes or tokens costs a socket its connection
+  const miss = (msg: string): never => {
+    if (++seat(socket).misses > MAX_MISSES) setTimeout(() => socket.disconnect(true), 10);
+    throw new E.RuleError(msg);
+  };
+  const find = (code: unknown, msg: string) => rooms.get(clean(code)) ?? miss(msg);
+
+  const enter = (room: Stored, pid: string | null) => {
+    const prev = seat(socket).room;
+    if (prev && prev !== room.code) socket.leave(prev);
+    Object.assign(socket.data, { room: room.code, pid });
+    socket.join(room.code);
+    broadcast(room);
+  };
+  const current = () => rooms.get(seat(socket).room) ?? (() => { throw new E.RuleError('Not aboard any ship.'); })();
+
+  socket.on('create', handle(({ name }) => {
+    const room: Stored = { ...E.createRoom(newCode()), touched: Date.now() };
+    const pid = randomUUID(), token = randomUUID();
+    E.join(room, pid, token, name);
+    rooms.set(room.code, room);
+    enter(room, pid);
+    return { room: room.code, token };
+  }));
+
+  socket.on('join', handle(({ room: code, name }) => {
+    const room = find(code, 'No ship is moored under that code.');
+    const pid = randomUUID(), token = randomUUID();
+    E.join(room, pid, token, name);
+    enter(room, pid);
+    return { room: room.code, token };
+  }));
+
+  socket.on('resume', handle(({ room: code, token }) => {
+    const room = find(code, 'That ship has sailed beyond reach.');
+    let p: E.Player;
+    try { p = E.reconnect(room, String(token)); } catch (e) { return miss((e as Error).message); }
+    enter(room, p.id);
+    return { room: room.code };
+  }));
+
+  socket.on('watch', handle(({ room: code }) => {
+    const room = find(code, 'No ship is moored under that code.');
+    enter(room, null);
+    return { room: room.code };
+  }));
+
+  socket.on('act', handle(({ type, seq, ...a }) => {
+    const room = current();
+    const pid = seat(socket).pid ?? (() => { throw new E.RuleError('The chart table is read-only.'); })();
+    // a stale or replayed order was meant for a table that has since moved on
+    if (seq !== undefined && seq !== room.seq) throw new E.RuleError('The deck moved before your order arrived. Look again.');
+    const now = Date.now();
+    switch (type) {
+      case 'ready': E.setReady(room, pid, a.ready); break;
+      case 'avatar': E.setAvatar(room, pid, a.avatar); break;
+      case 'settings': E.configure(room, pid, a.settings ?? {}); break;
+      case 'kick': E.kick(room, pid, a.target); break;
+      case 'start': E.start(room, pid, rng); break;
+      case 'ack': E.ackRole(room, pid); break;
+      case 'appoint': E.appoint(room, pid, a.lieutenant, a.navigator, rng); break;
+      case 'commit': E.commit(room, pid, a.guns, now); break;
+      case 'tie': E.dropFromTie(room, pid, a.target); break;
+      case 'keep': E.keepCard(room, pid, a.discard, rng); break;
+      case 'steer': E.steer(room, pid, a.discard); break;
+      case 'jump': E.jump(room, pid, rng); break;
+      case 'emergency': E.emergency(room, pid, a.target, rng); break;
+      case 'reveal': E.reveal(room, pid, rng, now); break;
+      case 'target': E.target(room, pid, a.target, rng, now); break;
+      case 'look': E.lookDone(room, pid, a.sink, rng, now); break;
+      case 'ritual': E.ritualChoice(room, pid, a.choice); return {}; // secret, and the table must not see a change
+      case 'ability': E.ability(room, pid, a.target, a.choice, rng); break;
+      case 'nudge': E.nudge(room, pid, rng, now); break;
+      case 'rematch': E.rematch(room, pid); break;
+      case 'leave':
+        if (room.game) throw new E.RuleError('Nobody leaves mid-voyage.');
+        E.drop(room, pid); socket.leave(room.code); Object.assign(socket.data, { room: '', pid: null }); break;
+      default: throw new E.RuleError('Unknown order.');
+    }
+    broadcast(room);
+    return {};
+  }));
+
+  socket.on('disconnect', async () => {
+    const { room: code, pid } = seat(socket);
+    const room = rooms.get(code);
+    if (!room || !pid) return;
+    // another tab of the same device may still be attached
+    if ((await io.in(code).fetchSockets()).some(s => (s.data as Seat).pid === pid)) return;
+    E.disconnect(room, pid);
+    broadcast(room);
+    if (room.host === pid) watchHost(room);
+    if (!room.game) setTimeout(() => { if (!room.players.find(p => p.id === pid)?.connected) { E.drop(room, pid); broadcast(room); } }, LOBBY_GRACE_MS);
+  });
+});
+
+server.listen(PORT, () => console.log(`ABYSS listening on :${PORT}`));
+export { server, io };
