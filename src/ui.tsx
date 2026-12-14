@@ -7,11 +7,13 @@ import { FACTION, CARD_NAME, DIR } from './text';
 import { usePrefs, setPrefs } from './prefs';
 import { startAmbience, stopAmbience } from './sound';
 
-export const CARD_COLOR = { red: '#8F3739', blue: '#557B83', yellow: '#B39A50' } as const;
+export const CARD_COLOR = { red: '#A63D38', blue: '#1F7F80', yellow: '#C49A54' } as const;
+/** Ink that stays legible on each card colour. */
+export const CARD_INK = { red: '#F1E9D7', blue: '#F1E9D7', yellow: '#1E1A14' } as const;
 
 /** Faction badge: sigil shape + name + colour, so colour is never the only cue. */
 export const FactionTag = ({ f, label, className = '' }: { f: Faction; label?: string; className?: string }) => (
-  <span className={`tag ${className}`} style={{ background: FACTION[f].color, color: f === 'cult' ? '#211C1D' : '#E9E0D0' }}>
+  <span className={`tag ${className}`} style={{ background: FACTION[f].color, color: '#F1E9D7' }}>
     <FactionSigil faction={f} className="w-4 h-4" decorative />{label ?? FACTION[f].one}
   </span>
 );
@@ -20,12 +22,12 @@ export const FactionTag = ({ f, label, className = '' }: { f: Faction; label?: s
 export function Card({ card, hidden, small, selected, onClick, label }: { card?: NavCard | null; hidden?: boolean; small?: boolean; selected?: boolean; onClick?: () => void; label?: string }) {
   const w = small ? 'w-16 h-24' : 'w-[42vw] max-w-40 aspect-[2/3]';
   const body = !card || hidden ? (
-    <div className={`${w} rounded-md border-2 border-brown bg-char2 grid place-items-center shadow-lg`} aria-label={label ?? 'Face-down card'}>
-      <div className="w-[70%] h-[80%] rounded border border-brown/60 grid place-items-center text-brown"><FactionSigil faction="cult" className="w-1/2 opacity-40" decorative /></div>
+    <div className={`${w} rounded-md border-2 border-[#5D4329] grid place-items-center shadow-lg medal-wood`} style={{ borderRadius: 6 }} aria-label={label ?? 'Face-down card'}>
+      <div className="w-[74%] h-[82%] rounded border border-[#C9A36B]/50 grid place-items-center text-[#C9A36B]"><FactionSigil faction="cult" className="w-1/2 opacity-50" decorative /></div>
     </div>
   ) : (
-    <div className={`${w} parchment rounded-md flex flex-col overflow-hidden shadow-lg ${selected ? 'ring-4 ring-blood -translate-y-1' : ''} transition-transform`} aria-label={`${DIR[card.color]}, ${CARD_NAME[card.action]}`}>
-      <div className="flex items-center justify-between px-2 py-1 text-bone" style={{ background: CARD_COLOR[card.color] }}>
+    <div className={`${w} parchment rounded-md flex flex-col overflow-hidden ${selected ? 'ring-4 ring-blood -translate-y-1.5 rotate-[-1.5deg]' : ''} transition-transform`} aria-label={`${DIR[card.color]}, ${CARD_NAME[card.action]}`}>
+      <div className="flex items-center justify-between px-2 py-1" style={{ background: CARD_COLOR[card.color], color: CARD_INK[card.color] }}>
         <span className={`display ${small ? 'text-[11px]' : 'text-base'}`}>{DIR[card.color].toUpperCase()}</span>
         <Arrow color={card.color} className={small ? 'w-3' : 'w-5'} />
       </div>
@@ -52,19 +54,19 @@ export function Logbook({ slots, title, note, children, className = '' }: {
   title?: string; note?: string; children?: ReactNode; className?: string;
 }) {
   return (
-    <section className={`parchment relative rounded-sm px-5 pt-6 pb-5 ${className}`} aria-label="The Captain's Logbook">
+    <section className={`parchment relative rounded-sm px-5 pt-7 pb-5 border-l-[10px] border-[#5D4329] ${className}`} aria-label="The Captain's Logbook">
       <div className="absolute inset-y-3 left-1/2 w-px bg-brown/40" aria-hidden />
-      <Seal className="absolute -top-5 left-1/2 -translate-x-1/2 w-12" decorative />
+      <Seal className="absolute -top-5 left-1/2 -translate-x-1/2 w-12 drop-shadow" decorative />
       <header className="flex items-baseline justify-between gap-3">
         <h3 className="display text-lg">{title ?? 'Captain\'s Logbook'}</h3>
-        {note && <span className="hand text-xl text-brown leading-none">{note}</span>}
+        {note && <span className="hand text-xl text-blood leading-none -rotate-3">{note}</span>}
       </header>
       <div className="mt-3 flex justify-around gap-4">
         {slots.map((s, i) => (
           <div key={i} className="flex flex-col items-center gap-1.5">
             {s.card || s.hidden ? <Card card={s.card} hidden={s.hidden} selected={s.selected} onClick={s.onClick} small={!s.onClick} />
               : <div className="w-16 h-24 rounded-md border-2 border-dashed border-brown/50 grid place-items-center hand text-brown text-lg">empty</div>}
-            {s.caption && <span className="hand text-lg text-brown leading-none">{s.caption}</span>}
+            {s.caption && <span className="hand text-xl text-brown leading-none">{s.caption}</span>}
           </div>
         ))}
       </div>
@@ -79,17 +81,42 @@ export function JoinQR({ url, className = '' }: { url: string; className?: strin
   const d = useMemo(() => { let p = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) p += `M${c} ${r}h1v1h-1z`; return p; }, [qr, n]);
   return (
     <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} className={`bg-bone rounded-sm ${className}`} role="img" aria-label={`QR code to board at ${url}`} shapeRendering="crispEdges">
-      <path d={d} fill="#211C1D" />
+      <path d={d} fill="#1E1A14" />
     </svg>
   );
 }
 
+/** A crew member's insignia struck on a dark medallion. */
 export const Token = ({ p, className = 'w-10 h-10' }: { p: View['players'][number]; className?: string }) => (
-  <span className={`relative inline-grid shrink-0 ${className} ${p.alive ? '' : 'opacity-40 grayscale'}`}>
-    <Avatar n={p.avatar} className="w-full h-full text-bone" decorative />
+  <span className={`relative inline-grid shrink-0 medal medal-abyss ${className} ${p.alive ? '' : 'grayscale opacity-60'}`}>
+    <Avatar n={p.avatar} className="w-[86%] h-[86%] text-bone" decorative />
     {!p.connected && <span className="absolute -right-0.5 -bottom-0.5 w-3 h-3 rounded-full bg-blood border-2 border-char" title="Disconnected" />}
   </span>
 );
+
+/**
+ * A crew member pinned into the journal: insignia portrait, name, handwritten notes.
+ * Lost sailors are crossed out in red ink but stay readable.
+ */
+export function Dossier({ p, i = 0, notes, tag, highlight, size = 'md', className = '' }: {
+  p: View['players'][number]; i?: number; notes?: ReactNode; tag?: ReactNode; highlight?: boolean; size?: 'sm' | 'md' | 'lg'; className?: string;
+}) {
+  const tilt = [-1.6, 1.2, -0.6, 1.8, -1.2, 0.8][i % 6];
+  const port = size === 'lg' ? 'w-20 h-20' : size === 'md' ? 'w-14 h-14' : 'w-11 h-11';
+  return (
+    <div className={`parchment pin ${p.alive ? '' : 'pin-red'} rounded-[2px] flex items-center gap-3 ${size === 'sm' ? 'px-2.5 py-2' : 'px-3.5 py-3'} ${highlight ? 'outline-3 outline-gold outline-offset-2' : ''} ${className}`} style={{ rotate: `${tilt}deg` }}>
+      <span className="relative shrink-0">
+        <Token p={p} className={port} />
+        {!p.alive && <svg viewBox="0 0 40 40" className="absolute -inset-1 text-blood" aria-hidden><path d="M6 8L34 33M33 7L7 34" stroke="currentColor" strokeWidth={4} strokeLinecap="round" /></svg>}
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className={`display block truncate leading-tight ${size === 'lg' ? 'text-3xl' : size === 'md' ? 'text-2xl' : 'text-xl'} ${p.alive ? '' : 'line-through decoration-blood decoration-2'}`}>{p.name}</span>
+        {notes && <span className="block text-[#5E4A3E]">{notes}</span>}
+      </span>
+      {tag}
+    </div>
+  );
+}
 
 /** Seconds left until a server deadline, ticking locally. */
 export function useCountdown(until: number | null | undefined) {
@@ -116,15 +143,24 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center" onClick={onClose}>
-      <motion.div role="dialog" aria-modal aria-label={title} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
-        className="tar w-full sm:max-w-lg max-h-[88dvh] overflow-y-auto rounded-t-lg sm:rounded-lg border border-brown/50 p-5" onClick={e => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 bg-[#050F16]/75 flex items-end sm:items-center justify-center" onClick={onClose}>
+      <motion.div role="dialog" aria-modal aria-label={title} initial={{ y: 40, opacity: 0, rotateX: 12 }} animate={{ y: 0, opacity: 1, rotateX: 0 }}
+        className="page w-full sm:max-w-lg max-h-[88dvh] overflow-y-auto rounded-t-lg sm:rounded-sm p-5 pt-6" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-3">
           <h2 className="display text-2xl">{title}</h2>
-          <button className="btn min-h-10 px-3" onClick={onClose} autoFocus>Close</button>
+          <button className="btn btn-ink min-h-10 px-3" onClick={onClose} autoFocus>Close</button>
         </div>
         {children}
       </motion.div>
     </div>
   );
 }
+
+/** A section heading written in the journal: small caps title with a hand-inked underline. */
+export const Heading = ({ children, kicker, className = '' }: { children: ReactNode; kicker?: string; className?: string }) => (
+  <div className={className}>
+    {kicker && <span className="hand text-xl text-gold leading-none block -rotate-1">{kicker}</span>}
+    <h2 className="display text-3xl leading-tight">{children}</h2>
+    <svg viewBox="0 0 200 8" className="w-40 h-2 mt-1 text-current opacity-50" aria-hidden preserveAspectRatio="none"><path d="M2 5C40 2 80 6 120 4S180 3 198 5" stroke="currentColor" strokeWidth={1.6} fill="none" strokeLinecap="round" /></svg>
+  </div>
+);

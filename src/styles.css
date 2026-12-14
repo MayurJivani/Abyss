@@ -1,17 +1,21 @@
 @import "tailwindcss";
 
+/* The Forgotten Expedition: warm journal paper laid over deep ocean. */
 @theme {
-  --color-char: #211C1D;
-  --color-char2: #2C2526;
-  --color-parch: #D8C19B;
-  --color-parch2: #E6D5B4;
-  --color-bone: #E9E0D0;
-  --color-sea: #557B83;
-  --color-blood: #8F3739;
-  --color-gold: #B39A50;
-  --color-brown: #795D43;
-  --color-ink: #2A2220;
-  --color-mute: #A39C8F;
+  --color-char: #102A3A;   /* abyss blue: the deep behind every screen */
+  --color-char2: #203E53;  /* deep ocean: raised surfaces on the deep */
+  --color-parch: #E5D2A9;  /* aged parchment */
+  --color-parch2: #B99A70; /* dark parchment */
+  --color-bone: #F1E9D7;
+  --color-sea: #1F7F80;    /* sea teal, darkened so bone text stays legible on it */
+  --color-teal: #299A9A;
+  --color-turq: #69B8B3;
+  --color-blood: #A63D38;
+  --color-gold: #C49A54;
+  --color-brown: #7A5C45;
+  --color-ink: #493B35;
+  --color-mute: #9DB4BE;
+  --color-wood: #3A2A20;
   --font-display: "IM Fell English SC", "IM Fell English", Georgia, serif;
   --font-serif: "IM Fell English", Georgia, serif;
   --font-hand: "Caveat Variable", "Segoe Print", cursive;
@@ -22,65 +26,145 @@
 body { margin: 0; min-height: 100dvh; }
 ::selection { background: var(--color-blood); color: var(--color-bone); }
 :focus-visible { outline: 2px solid var(--color-gold); outline-offset: 3px; border-radius: 4px; }
-* { scrollbar-width: thin; scrollbar-color: #4A4040 transparent; }
+* { scrollbar-width: thin; scrollbar-color: #3B5A6C transparent; }
 .tnum { font-variant-numeric: tabular-nums; }
 
 .display { font-family: var(--font-display); letter-spacing: .04em; }
 .serif { font-family: var(--font-serif); }
 .hand { font-family: var(--font-hand); }
 .label { font-family: var(--font-sans); font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--color-mute); }
+.parchment .label, .page .label { color: var(--color-brown); }
 
-/* Charcoal surfaces carry a faint grain so they read as tarred wood, not a flat panel. */
+/* The deep: abyss blue with faint engraved swell lines and a dark vignette. */
 .tar {
   background-color: var(--color-char);
-  background-image: radial-gradient(rgb(233 224 208 / .035) 1px, transparent 1.2px), radial-gradient(rgb(0 0 0 / .25) 1px, transparent 1.4px);
-  background-size: 5px 5px, 7px 7px; background-position: 0 0, 2px 3px;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgb(41 154 154 / .16), transparent 60%),
+    radial-gradient(ellipse at 50% 120%, rgb(0 0 0 / .55), transparent 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='36'%3E%3Cpath d='M0 18q15-9 30 0t30 0t30 0t30 0' fill='none' stroke='%2369B8B3' stroke-opacity='.07' stroke-width='1.2'/%3E%3C/svg%3E");
+  background-size: auto, auto, 120px 36px;
+}
+/* Dangerous waters: the deep closes in when the ship nears the Kraken. */
+.tar[data-danger="true"] {
+  background-image:
+    radial-gradient(ellipse at 50% -10%, rgb(82 52 110 / .35), transparent 60%),
+    radial-gradient(ellipse at 50% 120%, rgb(0 0 0 / .8), transparent 65%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='36'%3E%3Cpath d='M0 18q15-9 30 0t30 0t30 0t30 0' fill='none' stroke='%2369B8B3' stroke-opacity='.05' stroke-width='1.2'/%3E%3C/svg%3E");
+  background-color: #0A1C28; transition: background-color 2s;
 }
 
-/* Aged parchment: warm base, mottled stains and burnt edges. */
-.parchment {
+/* A worn tabletop for the lobby spread. */
+.wood {
+  background-color: var(--color-wood);
+  background-image:
+    radial-gradient(ellipse at 50% 50%, transparent 40%, rgb(0 0 0 / .6)),
+    repeating-linear-gradient(92deg, rgb(0 0 0 / .14) 0 2px, transparent 2px 9px, rgb(255 220 180 / .04) 9px 11px, transparent 11px 23px),
+    linear-gradient(180deg, #4A3527, #2E2119);
+}
+
+/* Aged parchment: warm base, mottled foxing, a fine paper grain, burnt edges. */
+.parchment, .page {
   color: var(--color-ink);
   background-color: var(--color-parch);
   background-image:
-    radial-gradient(ellipse at 20% 15%, rgb(121 93 67 / .18), transparent 40%),
-    radial-gradient(ellipse at 85% 80%, rgb(121 93 67 / .22), transparent 45%),
-    radial-gradient(ellipse at 60% 40%, rgb(255 246 222 / .25), transparent 55%),
-    radial-gradient(rgb(121 93 67 / .09) 1px, transparent 1.3px);
-  background-size: auto, auto, auto, 4px 4px;
-  box-shadow: inset 0 0 60px rgb(77 52 30 / .55), inset 0 0 6px rgb(77 52 30 / .6);
+    radial-gradient(ellipse at 18% 12%, rgb(122 92 69 / .16), transparent 40%),
+    radial-gradient(ellipse at 88% 84%, rgb(122 92 69 / .2), transparent 45%),
+    radial-gradient(ellipse at 62% 38%, rgb(255 248 228 / .3), transparent 55%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .22 0 0 0 0 .14 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  box-shadow: inset 0 0 50px rgb(110 74 40 / .45), inset 0 0 5px rgb(110 74 40 / .55), 0 12px 30px -10px rgb(0 0 0 / .6);
 }
+.parchment .text-mute, .page .text-mute { color: #6E5A4C; }
+/* A journal page: ruled faintly, with the shadow of the binding on one side. */
+.page { background-image: linear-gradient(90deg, rgb(73 59 53 / .22), transparent 7%), repeating-linear-gradient(transparent 0 31px, rgb(73 59 53 / .07) 31px 32px), radial-gradient(ellipse at 88% 84%, rgb(122 92 69 / .2), transparent 45%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .22 0 0 0 0 .14 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.page-r { background-image: linear-gradient(270deg, rgb(73 59 53 / .22), transparent 7%), repeating-linear-gradient(transparent 0 31px, rgb(73 59 53 / .07) 31px 32px), radial-gradient(ellipse at 12% 84%, rgb(122 92 69 / .2), transparent 45%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .22 0 0 0 0 .14 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+/* Torn top and bottom edges. */
+.torn {
+  --tear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='8' preserveAspectRatio='none'%3E%3Cpath d='M0 8V3l4 2 5-3 6 4 4-3 7 2 5-4 6 3 5-2 6 3 4-2 8 3V8Z'/%3E%3C/svg%3E");
+  -webkit-mask: var(--tear) top / 60px 8px repeat-x, linear-gradient(#000 0 0) center / 100% calc(100% - 14px) no-repeat, var(--tear) bottom / 60px 8px repeat-x;
+  mask: var(--tear) top / 60px 8px repeat-x, linear-gradient(#000 0 0) center / 100% calc(100% - 14px) no-repeat, var(--tear) bottom / 60px 8px repeat-x;
+}
+/* A fold mark across a map. */
+.folds { position: relative; }
+.folds::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, transparent calc(50% - 1px), rgb(73 59 53 / .18) 50%, rgb(255 248 228 / .25) calc(50% + 1px), transparent calc(50% + 3px)), linear-gradient(180deg, transparent calc(50% - 1px), rgb(73 59 53 / .14) 50%, rgb(255 248 228 / .2) calc(50% + 1px), transparent calc(50% + 3px)); }
+
+/* A brass pin through the top of a card. */
+.pin { position: relative; }
+.pin::before {
+  content: ""; position: absolute; top: -6px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; z-index: 2;
+  background: radial-gradient(circle at 35% 30%, #F6DFA6, #C49A54 45%, #6B4E22 100%); box-shadow: 1px 3px 3px rgb(0 0 0 / .45);
+}
+.pin-red::before { background: radial-gradient(circle at 35% 30%, #F2A39B, #A63D38 45%, #4E1715 100%); }
+
+/* A strip of yellowed tape. */
+.tape { position: relative; }
+.tape::after { content: ""; position: absolute; top: -10px; left: 50%; width: 76px; height: 22px; margin-left: -38px; transform: rotate(-3deg); background: rgb(236 222 180 / .7); box-shadow: 0 1px 2px rgb(0 0 0 / .2); }
+
+/* Rope border around framed panels. */
+.rope { border: 6px solid transparent; border-image: repeating-linear-gradient(45deg, #8C6B45 0 4px, #C9A36B 4px 7px, #5D4329 7px 9px) 6; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
   min-height: 48px; padding: 0 1.1rem; border-radius: 3px;
   font-family: var(--font-display); font-size: 1.05rem; letter-spacing: .06em;
   border: 1.5px solid currentColor; background: transparent; color: var(--color-bone);
-  transition: background-color .15s, color .15s, transform .1s; touch-action: manipulation; user-select: none; cursor: pointer;
+  transition: background-color .15s, color .15s, transform .1s, box-shadow .15s; touch-action: manipulation; user-select: none; cursor: pointer;
 }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
-.btn-solid { background: var(--color-bone); color: var(--color-char); border-color: var(--color-bone); }
-.btn-blood { background: var(--color-blood); color: var(--color-bone); border-color: var(--color-blood); }
-.btn-gold { background: var(--color-gold); color: var(--color-char); border-color: var(--color-gold); }
-.btn-ink { color: var(--color-ink); }
-.btn-ink.btn-solid { background: var(--color-ink); color: var(--color-parch); border-color: var(--color-ink); }
+.btn-solid { background: var(--color-bone); color: var(--color-char); border-color: var(--color-bone); box-shadow: 0 3px 0 rgb(0 0 0 / .35); }
+.btn-blood { background: var(--color-blood); color: var(--color-bone); border-color: var(--color-blood); box-shadow: 0 3px 0 #5E1F1C; }
+.btn-gold { background: var(--color-gold); color: #1E1A14; border-color: var(--color-gold); box-shadow: 0 3px 0 #7A5C2C; }
+.btn-ink, :is(.page, .parchment) .btn:not(.btn-blood, .btn-gold, .stamp) { color: var(--color-ink); }
+:is(.page, .parchment) .btn-solid:not(.stamp) { background: var(--color-ink); color: var(--color-parch); border-color: var(--color-ink); box-shadow: 0 3px 0 #241A16; }
+.warn { color: #E8968F; }
+:is(.page, .parchment) .warn { color: var(--color-blood); font-weight: 700; }
+.cultink { color: #C9B1E4; }
+:is(.page, .parchment) .cultink { color: #5B3D7A; }
 
-.field { width: 100%; min-height: 50px; padding: 0 .9rem; background: transparent; border: 1.5px solid #6B6058; border-radius: 3px; color: inherit; font-size: 1.1rem; }
+/* The stamp: primary actions are struck like a seal into the page. */
+.stamp {
+  position: relative; min-height: 56px; font-size: clamp(.95rem, 4.2vw, 1.2rem); letter-spacing: .08em; text-transform: uppercase;
+  background: var(--color-blood); color: var(--color-bone); border: 2px solid #6E211E; border-radius: 6px;
+  box-shadow: inset 0 0 0 3px var(--color-blood), inset 0 0 0 4.5px rgb(241 233 215 / .55), 0 4px 0 #5E1F1C, 0 10px 20px -8px rgb(0 0 0 / .6);
+}
+.stamp:active:not(:disabled) { transform: translateY(3px) scale(.985); box-shadow: inset 0 0 0 3px var(--color-blood), inset 0 0 0 4.5px rgb(241 233 215 / .55), 0 1px 0 #5E1F1C; }
+.stamp.btn-solid { background: var(--color-ink); border-color: #2B211D; color: var(--color-parch); box-shadow: inset 0 0 0 3px var(--color-ink), inset 0 0 0 4.5px rgb(229 210 169 / .5), 0 4px 0 #241A16, 0 10px 20px -8px rgb(0 0 0 / .5); }
+.stamp.btn-gold { background: var(--color-gold); border-color: #7A5C2C; color: #1E1A14; box-shadow: inset 0 0 0 3px var(--color-gold), inset 0 0 0 4.5px rgb(30 26 20 / .4), 0 4px 0 #7A5C2C; }
+.stamp:disabled { filter: saturate(.3); }
+
+.field { width: 100%; min-height: 50px; padding: 0 .9rem; background: rgb(255 250 235 / .04); border: 1.5px solid #4F6E7E; border-radius: 3px; color: inherit; font-size: 1.1rem; }
+.page .field, .parchment .field { background: rgb(255 250 235 / .45); border-color: #9A8167; border-width: 0 0 2px; border-radius: 0; font-family: var(--font-hand); font-size: 1.7rem; }
 .field:focus { border-color: var(--color-gold); outline: none; }
 
-/* Torn rule used between sections */
+/* Dotted rule between sections, like a plotted course. */
 .rule { height: 8px; background: radial-gradient(circle, currentColor 1px, transparent 1.5px) 0 50% / 8px 8px repeat-x; opacity: .45; }
 
 /* Faction tags: colour plus a glyph and a word, never colour alone. */
 .tag { display: inline-flex; align-items: center; gap: .35rem; padding: .1rem .5rem; border-radius: 2px; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 
+/* A medallion: carved bronze, bone or wood behind an engraved icon. */
+.medal { display: inline-grid; grid-template: 100% / 100%; place-items: center; border-radius: 50%; box-shadow: inset 0 2px 2px rgb(255 255 255 / .35), inset 0 -3px 4px rgb(0 0 0 / .4), 0 2px 4px rgb(0 0 0 / .45); }
+.medal-bronze { background: radial-gradient(circle at 35% 30%, #E9C98A, #B0844A 50%, #6E4D28); color: #2B1D10; }
+.medal-bone { background: radial-gradient(circle at 35% 30%, #FFFBEF, #E3D6B8 55%, #A8977A); color: #3A2E27; }
+.medal-wood { background: radial-gradient(circle at 35% 30%, #8A6448, #5A3F2C 55%, #33231A); color: #F1E9D7; }
+.medal-blood { background: radial-gradient(circle at 35% 30%, #D97670, #A63D38 55%, #5E1F1C); color: #F1E9D7; }
+.medal-abyss { background: radial-gradient(circle at 35% 30%, #3E6680, #203E53 55%, #0B1D29); color: #F1E9D7; }
+
 @keyframes sway { 0%, 100% { transform: rotate(-2deg) translateY(0); } 50% { transform: rotate(2deg) translateY(-1.5px); } }
 .sway { animation: sway 4.5s ease-in-out infinite; transform-origin: 50% 80%; transform-box: fill-box; }
 @keyframes drift { from { transform: translateX(-2%); } to { transform: translateX(2%); } }
+.drift { animation: drift 9s ease-in-out infinite alternate; }
 @keyframes flicker { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin-slow { animation: spin 40s linear infinite; }
+@keyframes needle { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(18deg); } }
+.needle { animation: needle 3.6s ease-in-out infinite; transform-origin: 50% 50%; transform-box: fill-box; }
+@keyframes writhe { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+.writhe { animation: writhe 5s ease-in-out infinite; transform-origin: 50% 100%; transform-box: fill-box; }
 
-html[data-contrast="high"] { --color-mute: #D9D2C4; }
-html[data-contrast="high"] .parchment { background-image: none; box-shadow: none; background-color: #F2E6CC; color: #000; }
-html[data-contrast="high"] .tar { background-image: none; background-color: #000; }
+html[data-contrast="high"] { --color-mute: #DDE6EA; }
+html[data-contrast="high"] .parchment, html[data-contrast="high"] .page { background-image: none; box-shadow: none; background-color: #F2E6CC; color: #000; }
+html[data-contrast="high"] .tar, html[data-contrast="high"] .wood { background-image: none; background-color: #000; }
 html[data-motion="reduce"] *, html[data-motion="reduce"] *::before { animation: none !important; transition: none !important; }
-@media (prefers-reduced-motion: reduce) { .sway { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sway, .drift, .spin-slow, .needle, .writhe { animation: none; } }

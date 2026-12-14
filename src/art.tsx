@@ -5,12 +5,12 @@ import { useId, type ReactNode } from 'react';
 type Pt = [number, number];
 type Base = { className?: string; decorative?: boolean };
 
-const GOLD = '#B39A50';
-const BLOOD = '#8F3739';
-const SEA = '#557B83';
-const PARCH = '#D8C19B';
-const CHAR = '#211C1D';
-const BONE = '#E9E0D0';
+const GOLD = '#C49A54';
+const BLOOD = '#A63D38';
+const SEA = '#2F6F8F';
+const PARCH = '#E5D2A9';
+const CHAR = '#102A3A';
+const BONE = '#F1E9D7';
 
 /* ---------- geometry helpers ---------- */
 
@@ -130,6 +130,10 @@ export function Emblem({ className, decorative }: Base) {
     <Svg viewBox="0 0 200 200" label="ABYSS skull insignia" decorative={decorative} className={className}>
       <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200">
         <g stroke="#fff" fill="#fff">
+          {/* compass ring and cardinal points behind the skull */}
+          <path d={ring(100, 100, 91, 91, 6, 0.6, 36)} strokeWidth={3} fill="none" />
+          <path d={ticks(100, 100, 85, 88.5, 32)} strokeWidth={1.4} fill="none" />
+          <path d="M100 0L106 20L100 16L94 20ZM100 200L106 180L100 184L94 180ZM200 100L180 94L184 100L180 106ZM0 100L20 94L16 100L20 106Z" strokeWidth={1} />
           <path d="M34 174L164 44M166 174L36 44" strokeWidth={8} fill="none" />
           <path d="M44 164l3 -3M51 157l3 -3M156 164l-3 -3M149 157l-3 -3" strokeWidth={12} />
           <path d={circ(28, 180, 6) + circ(172, 180, 6)} strokeWidth={4} fill="none" />
@@ -872,3 +876,92 @@ export function Ritual({ ritual, className, decorative }: Base & { ritual: 'conv
   }[ritual] as [string, ReactNode];
   return <Svg label={art[0]} decorative={decorative} className={className}>{art[1]}</Svg>;
 }
+
+/* ---------- 11. The deep: hero scene and Kraken tentacles ---------- */
+
+/** One arm with suckers along its inner edge. */
+function Arm({ p, w, fill, suckers, className }: { p: Pt[]; w: number; fill: string; suckers: string; className?: string }) {
+  const s = sample(p, 5);
+  return (
+    <g className={className}>
+      <path d={taper(p, w, 2.4)} fill={fill} stroke="none" />
+      <path d={s.slice(4, -5).filter((_, k) => k % 3 === 0).map(([x, y], k, a) => circ(f(x), f(y), Math.max(1.2, (w / 7) * (1 - k / a.length)))).join('')} fill={suckers} stroke="none" />
+    </g>
+  );
+}
+
+const CLOUDS: Pt[][] = [
+  [[60, 150], [120, 100], [210, 92], [280, 60], [380, 70], [450, 110], [520, 120], [540, 160], [420, 175], [260, 172], [120, 180]],
+  [[620, 120], [700, 70], [800, 60], [880, 30], [990, 44], [1060, 90], [1150, 96], [1180, 140], [1020, 160], [820, 156], [660, 160]],
+  [[300, 250], [380, 214], [480, 220], [560, 200], [660, 230], [700, 262], [560, 276], [400, 274]],
+];
+
+/** The landing illustration: a ship in a storm, islands on the horizon and the Kraken rising around it. */
+export function HeroScene({ className }: { className?: string }) {
+  const id = useUid();
+  const arms: [Pt[], number][] = [
+    [[[150, 760], [170, 640], [130, 540], [180, 450], [260, 430], [270, 480], [230, 490]], 48],
+    [[[1040, 780], [1010, 650], [1060, 540], [1010, 440], [930, 420], [920, 470], [960, 480]], 52],
+    [[[800, 700], [830, 610], [800, 540], [740, 520], [720, 560], [748, 572]], 30],
+    [[[330, 720], [350, 640], [320, 580], [290, 570], [280, 600]], 22],
+  ];
+  return (
+    <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" className={className} aria-hidden fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <defs>
+        <linearGradient id={id + 's'} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#081822" /><stop offset=".55" stopColor="#1A3A4E" /><stop offset="1" stopColor="#2E5A68" />
+        </linearGradient>
+        <linearGradient id={id + 'w'} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#1C5A66" /><stop offset=".35" stopColor="#123A4C" /><stop offset="1" stopColor="#081A25" />
+        </linearGradient>
+        <radialGradient id={id + 'm'} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#F1E9D7" stopOpacity=".55" /><stop offset=".25" stopColor="#69B8B3" stopOpacity=".18" /><stop offset="1" stopColor="#69B8B3" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <rect width="1200" height="800" fill={`url(#${id}s)`} />
+      <circle cx="860" cy="210" r="260" fill={`url(#${id}m)`} />
+      <path d={circ(860, 210, 44)} fill="#E9E0C8" opacity=".9" />
+      <path d={circ(846, 200, 44)} fill="#1A3A4E" opacity=".18" />
+      {CLOUDS.map((c, i) => <g key={i} className={i === 2 ? 'drift' : undefined}><path d={curve(c, true)} fill="#0E2533" stroke="#69B8B3" strokeOpacity=".22" strokeWidth={2} /><path d={hatch(c[0][0] + 40, c[0][1] + 24, c[c.length - 3][0], c[c.length - 3][1] + 10, 16, -10, 70, i * 7)} stroke="#69B8B3" strokeOpacity=".1" strokeWidth={1.2} /></g>)}
+      <path d="M560 164L540 214L556 214L528 276" stroke="#F1E9D7" strokeWidth={3} opacity=".7" style={{ animation: 'flicker 2.2s steps(2) infinite' }} />
+      {/* islands on the horizon */}
+      <path d={curve([[0, 440], [60, 418], [120, 400], [170, 412], [230, 436], [260, 440]])} fill="#0F2A38" stroke="#69B8B3" strokeOpacity=".3" strokeWidth={1.6} />
+      <path d={curve([[960, 442], [1010, 410], [1060, 392], [1100, 380], [1150, 404], [1200, 430], [1200, 442]])} fill="#0F2A38" stroke="#69B8B3" strokeOpacity=".3" strokeWidth={1.6} />
+      <path d="M1088 386V354M1088 354l-14 6M1088 354l14 5M1088 354l-8 -8M1088 354l9 -9" stroke="#69B8B3" strokeOpacity=".45" strokeWidth={2.4} />
+      {/* the sea */}
+      <rect y="440" width="1200" height="360" fill={`url(#${id}w)`} />
+      {[0, 1, 2, 3, 4, 5, 6, 7].map(i => <path key={i} className={i % 2 ? 'drift' : undefined} d={waveRow(-40 + (i % 3) * 22, 458 + i * 42, 30 - i, 44 + i * 6, 8 + i * 2)} stroke="#69B8B3" strokeOpacity={0.12 + i * 0.03} strokeWidth={1.4 + i * 0.3} />)}
+      {/* something vast beneath the hull */}
+      <path d={ring(620, 690, 300, 70, 4, 6, 30)} fill="#050F16" opacity=".45" />
+      <path d="M560 690Q575 680 590 690Q575 698 560 690ZM660 690Q675 680 690 690Q675 698 660 690Z" fill="#C49A54" opacity=".35" />
+      {arms.slice(2).map(([p, w], i) => <Arm key={i} p={p} w={w} fill="#2A1C30" suckers="#C9A9B9" className="writhe" />)}
+      {/* the ship */}
+      <g className="sway"><svg x="430" y="300" width="340" height="340" viewBox="0 0 100 100" color="#1A120E" overflow="visible">
+        <Ship decorative />
+      </svg></g>
+      <path d={waveRow(380, 618, 9, 48, 12)} stroke="#F1E9D7" strokeOpacity=".5" strokeWidth={2.4} />
+      <path d={hatch(400, 630, 820, 630, 30, 4, 10, 3)} stroke="#F1E9D7" strokeOpacity=".25" strokeWidth={1.2} />
+      {arms.slice(0, 2).map(([p, w], i) => <Arm key={i} p={p} w={w} fill="#2A1C30" suckers="#C9A9B9" className="writhe" />)}
+      <path d={waveRow(-30, 760, 14, 96, 20)} stroke="#69B8B3" strokeOpacity=".5" strokeWidth={3} />
+      <rect y="760" width="1200" height="40" fill="#081A25" />
+    </svg>
+  );
+}
+
+/** Tentacles reaching in from the edges of the screen. Content in the middle stays clear. */
+export function Tentacles({ className, color = '#2A1C30', suckers = '#C9A9B9' }: { className?: string; color?: string; suckers?: string }) {
+  const arms: [Pt[], number][] = [
+    [[[-20, 900], [60, 760], [40, 600], [120, 520], [200, 540], [190, 600], [150, 590]], 70],
+    [[[180, 920], [230, 820], [330, 780], [390, 820], [370, 860]], 38],
+    [[[1620, 900], [1540, 760], [1560, 600], [1480, 520], [1400, 540], [1410, 600], [1450, 590]], 70],
+    [[[1420, 920], [1370, 820], [1270, 780], [1210, 820], [1230, 860]], 38],
+    [[[-40, 260], [80, 240], [150, 170], [130, 110], [90, 120]], 34],
+    [[[1640, 280], [1520, 250], [1450, 180], [1470, 120], [1510, 130]], 34],
+  ];
+  return (
+    <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden>
+      {arms.map(([p, w], i) => <Arm key={i} p={p} w={w} fill={color} suckers={suckers} className="writhe" />)}
+    </svg>
+  );
+}
+
