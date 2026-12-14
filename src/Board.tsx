@@ -12,7 +12,7 @@ const xy = (c: number, r: number): [number, number] => [c * 1.5 * S, -r * H];
 const hex = (x: number, y: number, s = S - 2) => Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 3 * i; return `${(x + s * Math.cos(a)).toFixed(1)},${(y + s * Math.sin(a)).toFixed(1)}`; }).join(' ');
 /** Places an art component, which draws itself in its own viewBox, at a spot on the chart. */
 const At = ({ x, y, w, h, color, children }: { x: number; y: number; w: number; h: number; color?: string; children: ReactNode }) => <svg x={x} y={y} width={w} height={h} color={color} overflow="visible">{children}</svg>;
-const GOAL_FILL = { crimson: '#F0483C', bluewater: '#2B8CE6', kraken: '#A646E0' } as const;
+const GOAL_FILL = { crimson: '#C8302A', bluewater: '#1F6FC0', kraken: '#7E2FB8' } as const;
 /** Each map action gets its own badge colour. */
 export const ACTION_MEDAL = { cabin: 'medal-bronze', flog: 'medal-orange', tongue: 'medal-violet', feed: 'medal-blood' } as const;
 const ACTION_FILL = { cabin: '#F5B83D', flog: '#F47B20', tongue: '#9B3FD8', feed: '#E0342B' } as const;
@@ -65,7 +65,7 @@ export function Board({ map, path, used, lastColor, className = '', showArrows =
       <defs>
         <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><line x1="0" y1="0" x2="0" y2="6" stroke="#E6C98A" strokeWidth="1.2" opacity=".7" /></pattern>
         <radialGradient id={uid + 'sea'} cx=".5" cy=".55" r=".65">
-          <stop offset="0" stopColor="#7FF0E4" stopOpacity=".75" /><stop offset=".55" stopColor="#22C4C4" stopOpacity=".6" /><stop offset="1" stopColor="#0E8C9A" stopOpacity=".35" />
+          <stop offset="0" stopColor="#2FB8B0" stopOpacity=".55" /><stop offset=".55" stopColor="#127F8C" stopOpacity=".55" /><stop offset="1" stopColor="#0A3F55" stopOpacity=".6" />
         </radialGradient>
         <radialGradient id={uid + 'deep'} cx=".5" cy="0" r=".8">
           <stop offset="0" stopColor="#5A1470" stopOpacity=".75" /><stop offset=".55" stopColor="#1A3C8C" stopOpacity=".4" /><stop offset="1" stopColor="#1A3C8C" stopOpacity="0" />
@@ -81,11 +81,11 @@ export function Board({ map, path, used, lastColor, className = '', showArrows =
       <motion.rect x={minX} y={minY} width={maxX - minX} height={maxY - minY} fill={`url(#${uid}deep)`} initial={false} animate={{ opacity: Math.min(1, danger) }} transition={{ duration: quick ? 0 : 2 }} />
 
       {/* goal waters */}
-      {tiles.map(t => { const [x, y] = xy(t.c, t.r); return <polygon key={`${t.c},${t.r}`} points={hex(x, y)} fill={GOAL_FILL[t.goal]} opacity=".8" stroke={GOAL_FILL[t.goal]} strokeWidth="2" />; })}
+      {tiles.map(t => { const [x, y] = xy(t.c, t.r); return <polygon key={`${t.c},${t.r}`} points={hex(x, y)} fill={GOAL_FILL[t.goal]} opacity=".7" stroke={GOAL_FILL[t.goal]} strokeWidth="2" />; })}
 
       {/* the three destinations, drawn at the edges of the chart */}
       <g color="#3D2416">
-        <g className={danger > .5 ? 'writhe' : undefined}><At x={midX - 150} y={krakenY - S * 2.9} w={300} h={150} color={danger > .5 ? '#9C0F4E' : '#D6246E'}><Kraken paper="#FFD1E0" decorative /></At></g>
+        <g className={danger > .5 ? 'writhe' : undefined}><At x={midX - 150} y={krakenY - S * 2.9} w={300} h={150} color={danger > .5 ? '#9C0F4E' : '#A3164F'}><Kraken paper="#F2C4D3" decorative /></At></g>
         <text x={midX} y={krakenY - S * 2.95} textAnchor="middle" className="display" fontSize="24" fill="#9C0F4E">The Kraken's Maw</text>
         <text x={midX + 200} y={krakenY - S * 1.3} textAnchor="middle" className="hand" fontSize="17" fill="#9B3FD8" transform={`rotate(-8 ${midX + 200} ${krakenY - S * 1.3})`}>turn back</text>
         <At x={westX - S * 3.4} y={-H * 9} w={S * 2.8} h={S * 2.8}><Cove tint="#E0342B" decorative /></At>
@@ -135,7 +135,7 @@ export function Board({ map, path, used, lastColor, className = '', showArrows =
       <motion.g initial={false} animate={{ x: sx, y: sy }} transition={quick ? { duration: 0 } : { type: 'spring', stiffness: 30, damping: 14 }}>
         <circle r={S * .7} fill="#FFF7E6" opacity=".85" />
         <circle r={S * .7} fill="none" stroke="#F5B83D" strokeWidth="3" />
-        <g className="sway"><At x={-S * .62} y={-S * .7} w={S * 1.24} h={S * 1.24} color="#8A4513"><Ship sail="#FFFFFF" decorative /></At></g>
+        <g className="sway"><At x={-S * .62} y={-S * .7} w={S * 1.24} h={S * 1.24} color="#8A4513"><Ship sail="#EAD6A8" decorative /></At></g>
       </motion.g>
     </svg>
   );
@@ -143,12 +143,12 @@ export function Board({ map, path, used, lastColor, className = '', showArrows =
 
 function Hex({ s, used }: { s: Space; used: boolean }) {
   const [x, y] = xy(s.c, s.r);
-  const fill = s.terrain === 'reach' ? 'rgb(166 70 224 / .28)' : s.terrain === 'harbour' ? 'rgb(255 231 168 / .75)' : s.terrain === 'shallows' ? 'rgb(127 240 228 / .35)' : 'rgb(255 255 255 / .06)';
+  const fill = s.terrain === 'reach' ? 'rgb(110 30 140 / .35)' : s.terrain === 'harbour' ? 'rgb(234 214 168 / .7)' : s.terrain === 'shallows' ? 'rgb(79 224 212 / .18)' : 'rgb(255 255 255 / .03)';
   const a = s.action;
   return (
     <g>
       <title>{a ? `${MAP_ACTION[a].name}${used ? ' (spent)' : ''}` : s.terrain === 'reach' ? 'Kraken\'s Reach' : 'Open sea'}</title>
-      <polygon points={hex(x, y)} fill={fill} stroke="#FFFFFF" strokeOpacity=".75" strokeWidth="1.6" strokeDasharray="4 3" />
+      <polygon points={hex(x, y)} fill={fill} stroke="#EAD6A8" strokeOpacity=".45" strokeWidth="1.4" strokeDasharray="4 3" />
       {s.terrain === 'shallows' && <polygon points={hex(x, y, S - 8)} fill="url(#hatch)" />}
       {a && (
         <g>

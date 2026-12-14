@@ -480,7 +480,7 @@ function Ability({ v, s }: { v: View; s: S }) {
 function Drowned({ meP, s, v }: { meP: View['players'][number]; s: S; v: View }) {
   return (
     <div className="page pin-red pin rounded-[2px] text-center p-6 pt-8 flex flex-col items-center gap-4 rotate-[-1deg]">
-      <Kraken className="w-56 text-[#C2185B]" decorative />
+      <Kraken className="w-56 text-[#8E1846]" decorative />
       <span className="hand text-2xl text-blood leading-none">{v.game?.round ? `entry for watch ${v.game.round}` : 'final entry'}</span>
       <h2 className="display text-3xl">{meP.fate === 'fed' ? 'You were fed to the Kraken' : 'You went over the rail'}</h2>
       <p className="display text-2xl line-through decoration-blood decoration-[3px]">{meP.name}</p>

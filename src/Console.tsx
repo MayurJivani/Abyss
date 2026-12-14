@@ -297,7 +297,7 @@ function Overlays({ v, g }: { v: View; g: G }) {
         <motion.div key={`deep${g.log.length}`} className="absolute inset-0 pointer-events-none overflow-hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 1 } }}>
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,#04263A_85%)]" />
           <motion.div className="absolute inset-0" initial={{ y: '30%' }} animate={{ y: 0 }} exit={{ y: '35%' }} transition={{ duration: 1.4, ease: [.3, .7, .2, 1] }}>
-            <Tentacles className="w-full h-full" color={shown.k === 'ritual' ? '#8E24AA' : '#C2185B'} />
+            <Tentacles className="w-full h-full" color={shown.k === 'ritual' ? '#8E24AA' : '#8E1846'} />
           </motion.div>
         </motion.div>
       )}
@@ -349,7 +349,7 @@ function Reckoning({ v, g, lastColor }: { v: View; g: G; lastColor?: 'red' | 'bl
   const sails = g.log.filter(e => e.k === 'sail' || e.k === 'mutiny' || e.k === 'feed' || e.k === 'jump' || e.k === 'ritual' || e.k === 'captain' || e.k === 'end');
   return (
     <div className="flex-1 grid grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] min-h-0 relative">
-      {win === 'cult' && <motion.div className="absolute inset-0 pointer-events-none z-0" initial={{ y: '40%', opacity: 0 }} animate={{ y: 0, opacity: .9 }} transition={{ duration: 2 }}><Tentacles className="w-full h-full" color="#C2185B" /></motion.div>}
+      {win === 'cult' && <motion.div className="absolute inset-0 pointer-events-none z-0" initial={{ y: '40%', opacity: 0 }} animate={{ y: 0, opacity: .9 }} transition={{ duration: 2 }}><Tentacles className="w-full h-full" color="#8E1846" /></motion.div>}
       <section className="p-8 flex flex-col gap-5 min-h-0 relative">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="flex items-center gap-6">
           <span className="w-32 h-32 rounded-full grid place-items-center shrink-0" style={{ background: FACTION[win].color, color: '#F1E9D7', boxShadow: 'inset 0 -4px 8px rgb(0 0 0 / .4), 0 6px 14px rgb(0 0 0 / .5)' }}><FactionSigil faction={win} className="w-24" /></span>
