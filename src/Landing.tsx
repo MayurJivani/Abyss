@@ -29,10 +29,10 @@ export function Landing() {
       {/* the storm */}
       <section className="relative min-h-[min(100dvh,980px)] flex flex-col">
         <HeroScene className="absolute inset-0 w-full h-full hidden lg:block" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#081822]/85 via-transparent to-transparent hidden lg:block" aria-hidden />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#062F45]/85 via-transparent to-transparent hidden lg:block" aria-hidden />
         <header className="relative max-w-[1300px] w-full mx-auto px-5 sm:px-10 pt-6 flex items-center justify-between gap-3">
           <span className="flex items-center gap-3"><Emblem className="w-10 text-bone shrink-0" decorative /><span className="label !text-bone">A Futile Studio game</span></span>
-          <button className="btn min-h-11 text-sm whitespace-nowrap bg-[#081822]/60" onClick={() => setOpts(true)}>Settings</button>
+          <button className="btn min-h-11 text-sm whitespace-nowrap !bg-[#0B3A52] !border-[#4FE0D4] shadow-lg" onClick={() => setOpts(true)}>Settings</button>
         </header>
         {/* phones get the storm as a band, so the ship never sits under the copy */}
         <HeroScene className="relative w-full aspect-[4/3] -mt-16 lg:hidden" />
@@ -58,7 +58,7 @@ export function Landing() {
               <button className={`btn stamp !text-base !tracking-wider ${mode === 'create' ? '' : 'btn-solid'}`} onClick={() => setMode('create')} aria-pressed={mode === 'create'}>Captain a ship</button>
               <button className={`btn stamp !text-base !tracking-wider ${mode === 'join' ? '' : 'btn-solid'}`} onClick={() => setMode('join')} aria-pressed={mode === 'join'}>Board a ship</button>
             </div>
-            <p className="text-sm text-[#6E5A4C] mt-3">{mode === 'create' ? 'You host. The chart opens in a new tab for the TV.' : mode === 'join' ? 'Ask the captain for the four-letter code on the TV.' : 'Captain a new voyage, or board one already in port.'}</p>
+            <p className="text-sm text-[#7A4E2E] mt-3">{mode === 'create' ? 'You host. The chart opens in a new tab for the TV.' : mode === 'join' ? 'Ask the captain for the four-letter code on the TV.' : 'Captain a new voyage, or board one already in port.'}</p>
             {mode && (
               <motion.form onSubmit={submit} className="flex flex-col gap-4 mt-4" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
                 {mode === 'join' && <label className="flex flex-col gap-1"><span className="label">Ship's code</span>
@@ -69,7 +69,7 @@ export function Landing() {
                 <button className="btn stamp w-full" disabled={busy || !name.trim() || (mode === 'join' && code.length !== 4)}>{busy ? 'Hoisting sails' : mode === 'create' ? 'Open the ship (TV opens in a new tab)' : 'Climb aboard'}</button>
               </motion.form>
             )}
-            <p className="text-sm text-[#6E5A4C] mt-5 border-t border-dashed border-brown/40 pt-3">On a TV or projector? Open <b className="text-ink">{location.host}/CODE/tv</b> to show the chart.</p>
+            <p className="text-sm text-[#7A4E2E] mt-5 border-t border-dashed border-brown/40 pt-3">On a TV or projector? Open <b className="text-ink">{location.host}/CODE/tv</b> to show the chart.</p>
           </motion.div>
         </div>
       </section>
@@ -86,7 +86,7 @@ export function Landing() {
                 <span className="w-20 h-20 rounded-full grid place-items-center self-start" style={{ background: FACTION[f].color, color: '#F1E9D7', boxShadow: 'inset 0 -3px 5px rgb(0 0 0 / .35), 0 3px 6px rgb(0 0 0 / .3)' }}><FactionSigil faction={f} className="w-14" /></span>
                 <h3 className="display text-3xl" style={{ color: FACTION[f].color }}>{FACTION[f].name}</h3>
                 <p className="text-lg font-bold">{FACTION[f].goal}</p>
-                <p className="text-[#5E4A3E]">{FACTION[f].how}</p>
+                <p className="text-[#5A3418]">{FACTION[f].how}</p>
               </motion.article>
             ))}
           </div>
@@ -105,13 +105,13 @@ export function Landing() {
           <ol className="flex flex-col gap-5 text-lg">{TUTORIAL.map((t, i) => (
             <li key={i} className="grid grid-cols-[2.5rem_1fr] gap-1">
               <span className="display text-3xl text-blood leading-none">{['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][i]}</span>
-              <span><b className="display">{t.title}.</b> <span className="text-[#5E4A3E]">{t.body}</span></span>
+              <span><b className="display">{t.title}.</b> <span className="text-[#5A3418]">{t.body}</span></span>
             </li>))}
           </ol>
         </div>
       </section>
 
-      <footer className="max-w-[1300px] mx-auto px-5 sm:px-10 py-10 flex flex-wrap gap-4 items-center justify-between border-t border-[#3B5A6C]">
+      <footer className="max-w-[1300px] mx-auto px-5 sm:px-10 py-10 flex flex-wrap gap-4 items-center justify-between border-t border-[#2A8FA8]">
         <span className="flex items-center gap-3"><Emblem className="w-7 text-mute" decorative /><span className="label">ABYSS · Futile Studio</span></span>
         <a className="label underline underline-offset-4" href="https://lab.futile.studio">lab.futile.studio</a>
         <p className="label w-full !normal-case !tracking-normal">Inspired by the mechanics of Feed the Kraken by Funtails. Fan adaptation with original art and characters, not affiliated.</p>

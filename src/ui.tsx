@@ -111,7 +111,7 @@ export function Dossier({ p, i = 0, notes, tag, highlight, size = 'md', classNam
       </span>
       <span className="flex-1 min-w-0">
         <span className={`display block truncate leading-tight ${size === 'lg' ? 'text-3xl' : size === 'md' ? 'text-2xl' : 'text-xl'} ${p.alive ? '' : 'line-through decoration-blood decoration-2'}`}>{p.name}</span>
-        {notes && <span className="block text-[#5E4A3E]">{notes}</span>}
+        {notes && <span className="block text-[#5A3418]">{notes}</span>}
       </span>
       {tag}
     </div>
@@ -143,7 +143,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 bg-[#050F16]/75 flex items-end sm:items-center justify-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-[#04263A]/75 flex items-end sm:items-center justify-center" onClick={onClose}>
       <motion.div role="dialog" aria-modal aria-label={title} initial={{ y: 40, opacity: 0, rotateX: 12 }} animate={{ y: 0, opacity: 1, rotateX: 0 }}
         className="page w-full sm:max-w-lg max-h-[88dvh] overflow-y-auto rounded-t-lg sm:rounded-sm p-5 pt-6" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-3">

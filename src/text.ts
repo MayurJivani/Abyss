@@ -3,11 +3,11 @@ import { CHARACTER } from '../shared/characters';
 import type { MapAction } from '../shared/maps';
 
 export const FACTION: Record<Faction, { name: string; one: string; goal: string; color: string; ink: string; how: string }> = {
-  sailor: { name: 'The Sailors', one: 'Sailor', goal: 'Bring the ship east to Bluewater Bay.', color: '#2F5D86', ink: '#A9CBEA',
+  sailor: { name: 'The Sailors', one: 'Sailor', goal: 'Bring the ship east to Bluewater Bay.', color: '#1E6FD0', ink: '#9FD0FF',
     how: 'Tell the truth, find who else does, and keep the blue cards flowing. You win together when the ship reaches Bluewater Bay.' },
-  pirate: { name: 'The Pirates', one: 'Pirate', goal: 'Steer the ship west into Crimson Cove.', color: '#A63D38', ink: '#E8968F',
+  pirate: { name: 'The Pirates', one: 'Pirate', goal: 'Steer the ship west into Crimson Cove.', color: '#E0342B', ink: '#FF9A8C',
     how: 'You know your fellow Pirates. Pass for a Sailor, work the Cult when it suits you, and turn the bow west when it counts.' },
-  cult: { name: 'The Cult', one: 'Cult', goal: 'Sail north into the Kraken, or get the Cult Leader fed to it.', color: '#6B4C8A', ink: '#C9B1E4',
+  cult: { name: 'The Cult', one: 'Cult', goal: 'Sail north into the Kraken, or get the Cult Leader fed to it.', color: '#8E2BD0', ink: '#E0B8FF',
     how: 'Keep the ship in the middle waters. Reach the Kraken in the north, or be thrown to it from a Feed the Kraken space: either way the deep claims its own.' },
 };
 export const ROLE_NAME: Record<Role, string> = { sailor: 'Sailor', pirate: 'Pirate', leader: 'Cult Leader', cultist: 'Cultist' };

@@ -5,7 +5,7 @@ import { MAPS } from '../shared/maps';
 import { CREW } from '../shared/rules';
 import { CHARACTER } from '../shared/characters';
 import { useRoom } from './net';
-import { Board, Legend } from './Board';
+import { Board, Legend, ACTION_MEDAL } from './Board';
 import { Card, Dossier, FactionTag, JoinQR, Logbook, Prefs, Sheet, Token, useCountdown, CARD_COLOR, CARD_INK } from './ui';
 import { Emblem, FactionSigil, Ritual as RitualArt, Wordmark, ActionIcon, Seal, Tentacles } from './art';
 import { FACTION, MAP_ACTION, RITUAL, ROLE_NAME, TUTORIAL, narrate, nameOf, roleFaction, DIR, CARD_NAME } from './text';
@@ -74,7 +74,7 @@ function Dock({ v, onOpts }: { v: View; onOpts: () => void }) {
             <p className="display text-3xl">{m.name}</p>
             <p className="text-xl">{m.blurb}</p>
             <p className="text-xl"><b>The crew:</b> {crewText(n)}</p>
-            <p className="text-base text-[#6E5A4C]">Characters {v.settings.characters ? 'dealt' : 'left ashore'} · Mutiny ballots {v.settings.secretBallot ? 'secret' : 'shown after the reveal'} · Tutorial {v.settings.tutorial ? 'on' : 'off'}</p>
+            <p className="text-base text-[#7A4E2E]">Characters {v.settings.characters ? 'dealt' : 'left ashore'} · Mutiny ballots {v.settings.secretBallot ? 'secret' : 'shown after the reveal'} · Tutorial {v.settings.tutorial ? 'on' : 'off'}</p>
           </div>
         </section>
         <section className="page flex flex-col gap-6 p-12 pl-14 min-h-0">
@@ -98,7 +98,7 @@ function Dock({ v, onOpts }: { v: View; onOpts: () => void }) {
             {Array.from({ length: Math.max(0, 5 - n) }, (_, i) => <li key={i} className="border-2 border-dashed border-brown/40 rounded-sm h-[86px] grid place-items-center hand text-2xl text-[#8A7260]">an empty hammock</li>)}
           </ul>
           {v.settings.tutorial && (
-            <ol className="grid grid-cols-2 gap-x-8 gap-y-3 mt-auto text-base text-[#5E4A3E] border-t border-dashed border-brown/40 pt-4">
+            <ol className="grid grid-cols-2 gap-x-8 gap-y-3 mt-auto text-base text-[#5A3418] border-t border-dashed border-brown/40 pt-4">
               {TUTORIAL.slice(0, 4).map((t, i) => <li key={i}><b className="display text-ink text-lg">{t.title}.</b> {t.body}</li>)}
             </ol>
           )}
@@ -132,7 +132,7 @@ function Voyage({ v, g, onOpts }: { v: View; g: G; onOpts: () => void }) {
         </header>
         <Now v={v} g={g} />
         <Log v={v} g={g} />
-        <footer className="px-5 py-3 border-t border-dashed border-brown/40 flex items-center justify-between text-[15px] text-[#5E4A3E]">
+        <footer className="px-5 py-3 border-t border-dashed border-brown/40 flex items-center justify-between text-[15px] text-[#5A3418]">
           <span className="tnum">Deck {g.deck} · Deep Sea {g.discard} · Rituals {g.rituals.left}</span>
           <button className="underline" onClick={onOpts}>Settings</button>
         </footer>
@@ -182,7 +182,7 @@ function Crew({ v, g }: { v: View; g: G }) {
           );
         })}
       </ul>
-      <div className="px-5 py-4 border-t border-[#3B5A6C]"><Legend map={g.map} compact /></div>
+      <div className="px-5 py-4 border-t border-[#2A8FA8]"><Legend map={g.map} compact /></div>
     </aside>
   );
 }
@@ -199,7 +199,7 @@ function Now({ v, g }: { v: View; g: G }) {
         <div className="flex flex-col gap-3">
           <Step title="A question of loyalty" text={`Lieutenant ${n(g.lieutenant) }, Navigator ${n(g.navigator)}. Everyone but the Captain hides guns in a fist.`} />
           <div className="flex flex-wrap gap-2">{v.players.filter(p => p.alive && p.id !== g.captain).map(p => (
-            <span key={p.id} className={`px-2.5 py-1 rounded-sm text-base ${g.mutiny?.voted.includes(p.id) ? 'bg-ink text-parch' : 'border border-dashed border-brown/60 text-[#6E5A4C]'}`}>{p.name}{g.mutiny?.voted.includes(p.id) ? ' · sealed' : ''}</span>
+            <span key={p.id} className={`px-2.5 py-1 rounded-sm text-base ${g.mutiny?.voted.includes(p.id) ? 'bg-ink text-parch' : 'border border-dashed border-brown/60 text-[#7A4E2E]'}`}>{p.name}{g.mutiny?.voted.includes(p.id) ? ' · sealed' : ''}</span>
           ))}</div>
         </div>);
       case 'mutiny': case 'tiebreak': return <Step title={g.tie ? 'A tie for command' : 'The fists open'} text={g.tie ? `${n(g.tie.chooser)} must drop one of: ${g.tie.tied.map(n).join(', ')}.` : `${g.mutiny?.result?.total} guns of ${g.threshold}. ${secs !== null ? `${secs}s` : ''}`} />;
@@ -216,14 +216,14 @@ function Now({ v, g }: { v: View; g: G }) {
         if (!p) return <Step title="The ship sails on" text="" />;
         if (p.k === 'ritual') return (
           <div className="flex flex-col items-center gap-2 text-center">
-            <RitualArt ritual={p.ritual!} className="w-24 text-[#6B4C8A]" decorative />
+            <RitualArt ritual={p.ritual!} className="w-24 text-[#8E2BD0]" decorative />
             <Step title={RITUAL[p.ritual!].name} text={`${RITUAL[p.ritual!].text} Everyone, look at your phone. ${secs ?? ''}s`} />
           </div>);
         if (p.k === 'mermaid-look' || p.k === 'telescope-look') return <Step title={p.k === 'mermaid-look' ? 'The Mermaid sings' : 'Through the Telescope'} text={`${n(p.by)} is looking. They may tell you what they saw. They may lie.`} />;
         if (p.k === 'mermaid' || p.k === 'telescope') return <Step title={CARD_NAME[p.k]} text={`${n(p.by)} chooses who will look.`} />;
         return (
           <div className="flex gap-3 items-start">
-            <span className={`medal ${p.k === 'feed' ? 'medal-blood' : 'medal-wood'} w-14 h-14`}><ActionIcon action={p.k} className="w-9" decorative /></span>
+            <span className={`medal ${ACTION_MEDAL[p.k]} w-14 h-14`}><ActionIcon action={p.k} className="w-9" decorative /></span>
             <Step title={MAP_ACTION[p.k].name} text={`${n(p.by)} must choose. ${MAP_ACTION[p.k].text}`} />
           </div>);
       }
@@ -234,7 +234,7 @@ function Now({ v, g }: { v: View; g: G }) {
 }
 
 const Step = ({ title, text }: { title: string; text: string }) => (
-  <motion.div key={title} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }}><h3 className="display text-[2.1rem] leading-tight">{title}</h3>{text && <p className="text-xl text-[#5E4A3E] mt-1.5 leading-snug">{text}</p>}</motion.div>
+  <motion.div key={title} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }}><h3 className="display text-[2.1rem] leading-tight">{title}</h3>{text && <p className="text-xl text-[#5A3418] mt-1.5 leading-snug">{text}</p>}</motion.div>
 );
 
 function Log({ v, g }: { v: View; g: G }) {
@@ -243,7 +243,7 @@ function Log({ v, g }: { v: View; g: G }) {
   return (
     <ol ref={ref} className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-2 text-base" aria-label="Ship's log">
       {g.log.map((e, i) => (
-        <motion.li key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={`flex gap-3 ${i === g.log.length - 1 ? 'text-ink font-bold' : 'text-[#6E5A4C]'}`}>
+        <motion.li key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={`flex gap-3 ${i === g.log.length - 1 ? 'text-ink font-bold' : 'text-[#7A4E2E]'}`}>
           <span className="hand text-lg leading-6 w-5 shrink-0 text-brown">{e.round}</span>
           <span className={e.k === 'feed' || e.k === 'jump' || (e.k === 'mutiny' && e.success) ? 'text-blood' : ''}>{narrate(v, e)}</span>
         </motion.li>
@@ -270,7 +270,7 @@ function Overlays({ v, g }: { v: View; g: G }) {
   return (
     <AnimatePresence>
       {mutiny && (
-        <motion.div key="mutiny" className="absolute inset-5 bg-[#081822]/85 grid place-items-center rounded-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        <motion.div key="mutiny" className="absolute inset-5 bg-[#062F45]/85 grid place-items-center rounded-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <div className="page rounded-[2px] text-center flex flex-col items-center gap-6 px-14 py-10 max-w-5xl rotate-[-.6deg]">
             <span className="hand text-3xl text-blood">the crew decides</span>
             <h3 className="display text-5xl -mt-4">A question of loyalty</h3>
@@ -295,9 +295,9 @@ function Overlays({ v, g }: { v: View; g: G }) {
       )}
       {deep && !mutiny && (
         <motion.div key={`deep${g.log.length}`} className="absolute inset-0 pointer-events-none overflow-hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 1 } }}>
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,#050F16_85%)]" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,#04263A_85%)]" />
           <motion.div className="absolute inset-0" initial={{ y: '30%' }} animate={{ y: 0 }} exit={{ y: '35%' }} transition={{ duration: 1.4, ease: [.3, .7, .2, 1] }}>
-            <Tentacles className="w-full h-full" color={shown.k === 'ritual' ? '#3B2A52' : '#2A1C30'} />
+            <Tentacles className="w-full h-full" color={shown.k === 'ritual' ? '#8E24AA' : '#C2185B'} />
           </motion.div>
         </motion.div>
       )}
@@ -305,12 +305,12 @@ function Overlays({ v, g }: { v: View; g: G }) {
         <motion.div key={`${shown.k}${g.log.length}`} className={`absolute inset-x-5 flex justify-center pointer-events-none ${deep ? 'top-1/3' : 'bottom-8'}`} initial={{ opacity: 0, y: 30, rotate: 2 }} animate={{ opacity: 1, y: 0, rotate: -1 }} exit={{ opacity: 0 }}>
           <div className="page pin rounded-[2px] px-8 py-6 flex items-center gap-6 shadow-2xl max-w-3xl">
             {shown.k === 'sail' && <motion.div initial={{ rotateY: 180 }} animate={{ rotateY: 0 }} transition={{ duration: .6 }}><Card card={shown.card} small /></motion.div>}
-            {shown.k === 'ritual' && <RitualArt ritual={shown.ritual ?? 'conversion'} className="w-28 text-[#6B4C8A]" decorative />}
+            {shown.k === 'ritual' && <RitualArt ritual={shown.ritual ?? 'conversion'} className="w-28 text-[#8E2BD0]" decorative />}
             {lost && <span className="relative"><Token p={lost} className="w-24 h-24" /><svg viewBox="0 0 40 40" className="absolute -inset-2 text-blood" aria-hidden><motion.path d="M6 8L34 33M33 7L7 34" stroke="currentColor" strokeWidth={4} strokeLinecap="round" fill="none" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: .5, duration: .6 }} /></svg></span>}
             <div>
               <p className="hand text-2xl text-blood leading-none">{shown.k === 'sail' ? 'the course is set' : shown.k === 'drunk' ? 'a change at the helm' : 'something lurks below'}</p>
               <p className="display text-5xl mt-1">{shown.k === 'sail' ? `Course: ${DIR[shown.card.color]}` : shown.k === 'feed' ? 'Fed to the deep' : shown.k === 'jump' ? 'Over the rail' : shown.k === 'drunk' ? 'Drunk at the helm' : 'Cult Uprising'}</p>
-              <p className="text-xl text-[#5E4A3E] mt-1">{narrate(v, shown)}</p>
+              <p className="text-xl text-[#5A3418] mt-1">{narrate(v, shown)}</p>
             </div>
           </div>
         </motion.div>
@@ -349,7 +349,7 @@ function Reckoning({ v, g, lastColor }: { v: View; g: G; lastColor?: 'red' | 'bl
   const sails = g.log.filter(e => e.k === 'sail' || e.k === 'mutiny' || e.k === 'feed' || e.k === 'jump' || e.k === 'ritual' || e.k === 'captain' || e.k === 'end');
   return (
     <div className="flex-1 grid grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] min-h-0 relative">
-      {win === 'cult' && <motion.div className="absolute inset-0 pointer-events-none z-0" initial={{ y: '40%', opacity: 0 }} animate={{ y: 0, opacity: .9 }} transition={{ duration: 2 }}><Tentacles className="w-full h-full" color="#2A1C30" /></motion.div>}
+      {win === 'cult' && <motion.div className="absolute inset-0 pointer-events-none z-0" initial={{ y: '40%', opacity: 0 }} animate={{ y: 0, opacity: .9 }} transition={{ duration: 2 }}><Tentacles className="w-full h-full" color="#C2185B" /></motion.div>}
       <section className="p-8 flex flex-col gap-5 min-h-0 relative">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="flex items-center gap-6">
           <span className="w-32 h-32 rounded-full grid place-items-center shrink-0" style={{ background: FACTION[win].color, color: '#F1E9D7', boxShadow: 'inset 0 -4px 8px rgb(0 0 0 / .4), 0 6px 14px rgb(0 0 0 / .5)' }}><FactionSigil faction={win} className="w-24" /></span>
@@ -374,7 +374,7 @@ function Reckoning({ v, g, lastColor }: { v: View; g: G; lastColor?: 'red' | 'bl
             return (
               <motion.li key={p.id} initial={{ opacity: 0, y: -24, scale: 1.08 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: .4 + i * .15, type: 'spring', damping: 14 }}>
                 <Dossier p={p} i={i} size="sm" highlight={r.winners.includes(p.id)} tag={<FactionTag f={f} label={ROLE_NAME[x.role]} />}
-                  notes={<span className="text-sm block truncate">{r.winners.includes(p.id) ? <b className="text-[#2E6B3A]">won · </b> : 'lost · '}{!p.alive ? (p.fate === 'fed' ? 'fed · ' : 'drowned · ') : ''}{x.character ? CHARACTER[x.character]?.name : ''}{x.convertedRound ? ` · converted watch ${x.convertedRound} (was ${ROLE_NAME[x.startRole]})` : ''}</span>} />
+                  notes={<span className="text-sm block truncate">{r.winners.includes(p.id) ? <b className="text-[#1E8E3E]">won · </b> : 'lost · '}{!p.alive ? (p.fate === 'fed' ? 'fed · ' : 'drowned · ') : ''}{x.character ? CHARACTER[x.character]?.name : ''}{x.convertedRound ? ` · converted watch ${x.convertedRound} (was ${ROLE_NAME[x.startRole]})` : ''}</span>} />
               </motion.li>
             );
           })}
@@ -391,7 +391,7 @@ function Reckoning({ v, g, lastColor }: { v: View; g: G; lastColor?: 'red' | 'bl
           ))}
         </ol>
         <h2 className="display text-3xl mt-2">Timeline</h2>
-        <ol className="flex flex-col gap-1 text-base text-[#5E4A3E]">{sails.map((e, i) => <li key={i}><span className="hand text-lg text-brown mr-2">{e.round}</span>{narrate(v, e)}</li>)}</ol>
+        <ol className="flex flex-col gap-1 text-base text-[#5A3418]">{sails.map((e, i) => <li key={i}><span className="hand text-lg text-brown mr-2">{e.round}</span>{narrate(v, e)}</li>)}</ol>
         <p className="hand text-2xl text-blood mt-auto">The host can call a rematch from their phone.</p>
       </section>
     </div>

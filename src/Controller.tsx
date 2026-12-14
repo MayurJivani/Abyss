@@ -74,7 +74,7 @@ function Deck({ v, online }: { v: View; online: boolean }) {
   return (
     <Shell>
       {!online && <div role="status" className="bg-blood text-center py-1 label !text-bone">Reconnecting</div>}
-      <header className="flex items-center gap-3 px-4 py-3 border-b border-[#3B5A6C] sticky top-0 tar z-10">
+      <header className="flex items-center gap-3 px-4 py-3 border-b border-[#2A8FA8] sticky top-0 tar z-10">
         <Token p={me} className="w-11 h-11" />
         <div className="flex-1 min-w-0">
           <div className="display text-xl truncate leading-tight">{me.name}</div>
@@ -165,7 +165,7 @@ function Lobby({ v }: { v: View }) {
           <ul className="flex flex-col gap-1">
             {v.players.filter(p => p.id !== me.id).map(p => (
               <li key={p.id} className="flex items-center gap-3"><Token p={p} className="w-8 h-8" /><span className="flex-1">{p.name} <span className="text-mute text-sm">{p.ready ? 'ready' : 'not ready'}</span></span>
-                <button className="text-sm underline text-[#6E5A4C] min-h-11 px-2" onClick={() => o.send('kick', { target: p.id })}>Put ashore</button></li>
+                <button className="text-sm underline text-[#7A4E2E] min-h-11 px-2" onClick={() => o.send('kick', { target: p.id })}>Put ashore</button></li>
             ))}
           </ul>
           <button className="btn stamp" disabled={o.busy || n < MIN_PLAYERS || notReady.length > 0} onClick={() => o.send('start')}>
@@ -296,7 +296,7 @@ function Phase({ v, g, s, o }: { v: View; g: G; s: S; o: O }) {
 }
 
 const Wait = ({ title, text }: { title: string; text: string }) => (
-  <div className="text-center py-6 flex flex-col items-center gap-3"><CompassRose className="w-20 text-ink/70 spin-slow" decorative /><h2 className="display text-3xl leading-tight">{title}</h2>{text && <p className="text-mute text-lg">{text}</p>}<span className="hand text-xl text-brown">wait for your orders</span></div>
+  <div className="text-center py-6 flex flex-col items-center gap-3"><CompassRose className="w-20 text-[#B0451A] spin-slow" paper="#FFE7A8" decorative /><h2 className="display text-3xl leading-tight">{title}</h2>{text && <p className="text-mute text-lg">{text}</p>}<span className="hand text-xl text-brown">wait for your orders</span></div>
 );
 
 function Pick({ title, text, ids, v, onPick, busy, confirm }: { title: string; text: string; ids: string[]; v: View; onPick: (id: string) => void; busy: boolean; confirm?: string }) {
@@ -480,7 +480,7 @@ function Ability({ v, s }: { v: View; s: S }) {
 function Drowned({ meP, s, v }: { meP: View['players'][number]; s: S; v: View }) {
   return (
     <div className="page pin-red pin rounded-[2px] text-center p-6 pt-8 flex flex-col items-center gap-4 rotate-[-1deg]">
-      <Kraken className="w-56 text-[#2A1C30]" decorative />
+      <Kraken className="w-56 text-[#C2185B]" decorative />
       <span className="hand text-2xl text-blood leading-none">{v.game?.round ? `entry for watch ${v.game.round}` : 'final entry'}</span>
       <h2 className="display text-3xl">{meP.fate === 'fed' ? 'You were fed to the Kraken' : 'You went over the rail'}</h2>
       <p className="display text-2xl line-through decoration-blood decoration-[3px]">{meP.name}</p>
@@ -498,7 +498,7 @@ function Over({ v, g, s }: { v: View; g: G; s: S }) {
       <span className="w-28 h-28 rounded-full grid place-items-center" style={{ background: FACTION[g.result!.winner].color, color: '#F1E9D7', boxShadow: 'inset 0 -4px 8px rgb(0 0 0 / .4), 0 6px 14px rgb(0 0 0 / .4)' }}><FactionSigil faction={g.result!.winner} className="w-20" /></span>
       <span className="hand text-2xl text-brown leading-none">the final voyage</span>
       <motion.h2 initial={{ scale: 2, rotate: -14, opacity: 0 }} animate={{ scale: 1, rotate: -4, opacity: 1 }} transition={{ type: 'spring', damping: 11, delay: .3 }}
-        className={`display text-5xl border-[5px] rounded-md px-5 pb-1 ${won ? 'text-[#2E6B3A] border-[#2E6B3A]' : 'text-blood border-blood'}`}>{won ? 'Victory' : 'Defeat'}</motion.h2>
+        className={`display text-5xl border-[5px] rounded-md px-5 pb-1 ${won ? 'text-[#1E8E3E] border-[#1E8E3E]' : 'text-blood border-blood'}`}>{won ? 'Victory' : 'Defeat'}</motion.h2>
       <p className="text-lg">{FACTION[g.result!.winner].name} win. {g.result!.reason}</p>
       <p className="text-mute">You were {s.role === 'leader' ? 'the Cult Leader' : `a ${ROLE_NAME[s.role]}`}{s.startRole !== s.role ? `, once a ${ROLE_NAME[s.startRole]}` : ''}. Every allegiance is on the TV.</p>
       {v.host === v.me && <button className="btn stamp w-full" disabled={o.busy} onClick={() => o.send('rematch')}>Rematch: back to port</button>}
