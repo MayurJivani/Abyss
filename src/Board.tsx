@@ -1,7 +1,7 @@
 import { useId, useMemo, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { MAPS, GOALS, type MapId, type Color, type Space } from '../shared/maps';
-import { ActionIcon, CompassRose, Cove, Bay, Harbour, Island, Kraken, SeaMonster, Ship, Waves } from './art';
+import { ActionIcon, CompassRose, Cove, Bay, DrownedSkull, Harbour, Island, Kraken, SeaMonster, Ship, Waves, Wreck } from './art';
 import { CARD_COLOR } from './ui';
 import { MAP_ACTION } from './text';
 import { reducedMotion } from './prefs';
@@ -12,7 +12,7 @@ const xy = (c: number, r: number): [number, number] => [c * 1.5 * S, -r * H];
 const hex = (x: number, y: number, s = S - 2) => Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 3 * i; return `${(x + s * Math.cos(a)).toFixed(1)},${(y + s * Math.sin(a)).toFixed(1)}`; }).join(' ');
 /** Places an art component, which draws itself in its own viewBox, at a spot on the chart. */
 const At = ({ x, y, w, h, color, children }: { x: number; y: number; w: number; h: number; color?: string; children: ReactNode }) => <svg x={x} y={y} width={w} height={h} color={color} overflow="visible">{children}</svg>;
-const GOAL_FILL = { crimson: '#C8302A', bluewater: '#1F6FC0', kraken: '#7E2FB8' } as const;
+const GOAL_FILL = { crimson: '#7E1E1A', bluewater: '#1C4A78', kraken: '#3E1238' } as const;
 /** Each map action gets its own badge colour. */
 export const ACTION_MEDAL = { cabin: 'medal-bronze', flog: 'medal-orange', tongue: 'medal-violet', feed: 'medal-blood' } as const;
 const ACTION_FILL = { cabin: '#F5B83D', flog: '#F47B20', tongue: '#9B3FD8', feed: '#E0342B' } as const;
@@ -65,11 +65,20 @@ export function Board({ map, path, used, lastColor, className = '', showArrows =
       <defs>
         <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><line x1="0" y1="0" x2="0" y2="6" stroke="#E6C98A" strokeWidth="1.2" opacity=".7" /></pattern>
         <radialGradient id={uid + 'sea'} cx=".5" cy=".55" r=".65">
-          <stop offset="0" stopColor="#2FB8B0" stopOpacity=".55" /><stop offset=".55" stopColor="#127F8C" stopOpacity=".55" /><stop offset="1" stopColor="#0A3F55" stopOpacity=".6" />
+          <stop offset="0" stopColor="#3E7E78" stopOpacity=".5" /><stop offset=".6" stopColor="#1C4A52" stopOpacity=".62" /><stop offset="1" stopColor="#0B1E26" stopOpacity=".85" />
         </radialGradient>
-        <radialGradient id={uid + 'deep'} cx=".5" cy="0" r=".8">
-          <stop offset="0" stopColor="#5A1470" stopOpacity=".75" /><stop offset=".55" stopColor="#1A3C8C" stopOpacity=".4" /><stop offset="1" stopColor="#1A3C8C" stopOpacity="0" />
+        {/* the north is always darker: the Kraken's water stains the chart */}
+        <linearGradient id={uid + 'north'} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#120810" stopOpacity=".7" /><stop offset=".35" stopColor="#120810" stopOpacity=".2" /><stop offset=".6" stopColor="#120810" stopOpacity="0" />
+        </linearGradient>
+        <radialGradient id={uid + 'deep'} cx=".5" cy="0" r=".9">
+          <stop offset="0" stopColor="#2A0818" stopOpacity=".85" /><stop offset=".55" stopColor="#0A1424" stopOpacity=".5" /><stop offset="1" stopColor="#0A1424" stopOpacity="0" />
         </radialGradient>
+        {/* burnt, water-damaged edges */}
+        <radialGradient id={uid + 'burn'} cx=".5" cy=".5" r=".72">
+          <stop offset=".6" stopColor="#1A0E06" stopOpacity="0" /><stop offset=".9" stopColor="#1A0E06" stopOpacity=".45" /><stop offset="1" stopColor="#0A0503" stopOpacity=".8" />
+        </radialGradient>
+        <filter id={uid + 'blot'}><feTurbulence type="fractalNoise" baseFrequency=".018" numOctaves="3" seed="7" /><feColorMatrix values="0 0 0 0 .06 0 0 0 0 .03 0 0 0 0 .02 0 0 0 -1.6 1.05" /></filter>
         <mask id={uid + 'draw'} maskUnits="userSpaceOnUse">
           <polyline points={pts.slice(0, -1).map(p => p.join(',')).join(' ')} stroke="#fff" strokeWidth="12" fill="none" />
           {prev && <motion.line key={path.length} x1={prev[0]} y1={prev[1]} x2={sx} y2={sy} stroke="#fff" strokeWidth="12" initial={{ pathLength: quick ? 1 : 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.6, ease: 'easeInOut' }} />}
@@ -78,32 +87,39 @@ export function Board({ map, path, used, lastColor, className = '', showArrows =
 
       {/* watercolour sea, and the dark of the deep spreading from the north */}
       <rect x={minX} y={minY} width={maxX - minX} height={maxY - minY} fill={`url(#${uid}sea)`} />
+      <rect x={minX} y={minY} width={maxX - minX} height={maxY - minY} fill={`url(#${uid}north)`} />
       <motion.rect x={minX} y={minY} width={maxX - minX} height={maxY - minY} fill={`url(#${uid}deep)`} initial={false} animate={{ opacity: Math.min(1, danger) }} transition={{ duration: quick ? 0 : 2 }} />
 
       {/* goal waters */}
-      {tiles.map(t => { const [x, y] = xy(t.c, t.r); return <polygon key={`${t.c},${t.r}`} points={hex(x, y)} fill={GOAL_FILL[t.goal]} opacity=".7" stroke={GOAL_FILL[t.goal]} strokeWidth="2" />; })}
+      {tiles.map(t => { const [x, y] = xy(t.c, t.r); return <polygon key={`${t.c},${t.r}`} points={hex(x, y)} fill={GOAL_FILL[t.goal]} opacity=".62" stroke="#0A0605" strokeOpacity=".5" strokeWidth="1.6" />; })}
 
       {/* the three destinations, drawn at the edges of the chart */}
-      <g color="#3D2416">
-        <g className={danger > .5 ? 'writhe' : undefined}><At x={midX - 150} y={krakenY - S * 2.9} w={300} h={150} color={danger > .5 ? '#9C0F4E' : '#A3164F'}><Kraken paper="#F2C4D3" decorative /></At></g>
-        <text x={midX} y={krakenY - S * 2.95} textAnchor="middle" className="display" fontSize="24" fill="#9C0F4E">The Kraken's Maw</text>
-        <text x={midX + 200} y={krakenY - S * 1.3} textAnchor="middle" className="hand" fontSize="17" fill="#9B3FD8" transform={`rotate(-8 ${midX + 200} ${krakenY - S * 1.3})`}>turn back</text>
-        <At x={westX - S * 3.4} y={-H * 9} w={S * 2.8} h={S * 2.8}><Cove tint="#E0342B" decorative /></At>
-        <text x={westX - S * 2} y={-H * 9 + S * 3.3} textAnchor="middle" className="display" fontSize="19" fill="#D0281F">Crimson Cove</text>
-        <At x={eastX + S * 0.6} y={-H * 9} w={S * 2.8} h={S * 2.8}><Bay tint="#1E7FD8" decorative /></At>
-        <text x={eastX + S * 2} y={-H * 9 + S * 3.3} textAnchor="middle" className="display" fontSize="19" fill="#1565C0">Bluewater Bay</text>
-        <At x={-S * 0.9} y={S * 0.5} w={S * 1.8} h={S * 1.4}><Harbour accent="#F5B83D" decorative /></At>
-        <text x={-S * 1.1} y={S * 1.6} textAnchor="end" className="hand" fontSize="19" fill="#94582A">Port Lantern, where we set sail</text>
-        <At x={maxX - S * 3.1} y={maxY - S * 3.1} w={S * 2.8} h={S * 2.8} color="#B0451A"><CompassRose paper="#FFE7A8" decorative /></At>
-        <At x={westX - S * 3} y={-H * 3} w={S * 2.2} h={S * 1.6} color="#178A6E"><SeaMonster decorative /></At>
+      <g color="#1E120C">
+        <At x={midX - 170} y={krakenY - S * 3.3} w={340} h={170} color={danger > .5 ? '#2A0A16' : '#3A1220'}><g className={danger > .5 ? 'writhe' : undefined}><Kraken paper="#9A7A70" decorative /></g></At>
+        <text x={midX} y={krakenY - S * 3.25} textAnchor="middle" className="display" fontSize="26" fill="#E8D6B0" stroke="#1A0A0E" strokeWidth="5" paintOrder="stroke" letterSpacing="2">The Kraken's Maw</text>
+        <text x={midX - 250} y={krakenY - S * 1.3} textAnchor="middle" className="hand" fontSize="18" fill="#C9A0A8" transform={`rotate(8 ${midX - 250} ${krakenY - S * 1.3})`}>turn back</text>
+        <At x={westX - S * 3.4} y={-H * 9} w={S * 2.8} h={S * 2.8}><Cove tint="#8E2420" decorative /></At>
+        <text x={westX - S * 2} y={-H * 9 + S * 3.3} textAnchor="middle" className="display" fontSize="19" fill="#E8B0A0" stroke="#140806" strokeWidth="4" paintOrder="stroke">Crimson Cove</text>
+        <At x={eastX + S * 0.6} y={-H * 9} w={S * 2.8} h={S * 2.8}><Bay tint="#2A5C86" decorative /></At>
+        <text x={eastX + S * 2} y={-H * 9 + S * 3.3} textAnchor="middle" className="display" fontSize="19" fill="#B8D4EA" stroke="#060E16" strokeWidth="4" paintOrder="stroke">Bluewater Bay</text>
+        <At x={-S * 0.9} y={S * 0.5} w={S * 1.8} h={S * 1.4}><Harbour accent="#E8A83A" decorative /></At>
+        <text x={-S * 1.1} y={S * 1.6} textAnchor="end" className="hand" fontSize="19" fill="#E8D6B0">Port Lantern, where we set sail</text>
+        <At x={maxX - S * 3.1} y={maxY - S * 3.1} w={S * 2.8} h={S * 2.8} color="#C9A25A"><CompassRose paper="#2A1E14" decorative /></At>
+        <At x={westX - S * 3} y={-H * 3} w={S * 2.2} h={S * 1.6} color="#0E2A26"><SeaMonster decorative /></At>
         <At x={eastX + S * 0.8} y={-H * 3.5} w={S * 2.2} h={S * 2.2}><Island variant={0} decorative /></At>
         <At x={westX - S * 3.6} y={-H * 15} w={S * 2} h={S * 2}><Island variant={1} decorative /></At>
-        <At x={eastX + S * 1} y={-H * 15} w={S * 2} h={S * 2}><Island variant={2} decorative /></At>
-        <At x={minX + S * 0.6} y={-H * 0.5} w={S * 2} h={S} color="#0E8C9A"><Waves decorative /></At>
-        <At x={maxX - S * 2.6} y={-H * 20} w={S * 2} h={S} color="#0E8C9A"><Waves decorative /></At>
-        <text x={westX - S * 2} y={-H * 9 - S * .35} textAnchor="middle" className="hand" fontSize="16" fill="#C42A22" transform={`rotate(-6 ${westX - S * 2} ${-H * 9})`}>here be pirates</text>
-        <text x={eastX + S * 2} y={-H * 9 - S * .35} textAnchor="middle" className="hand" fontSize="16" fill="#1565C0" transform={`rotate(6 ${eastX + S * 2} ${-H * 9})`}>home &amp; harbour</text>
+        <At x={eastX + S * 0.9} y={-H * 15.4} w={S * 2} h={S * 1.6} color="#120A08"><Wreck decorative /></At>
+        <text x={eastX + S * 1.9} y={-H * 15.4 + S * 1.9} textAnchor="middle" className="hand" fontSize="15" fill="#C9A0A8">the Merrow, lost</text>
+        <At x={westX - S * 2.8} y={-H * 12.6} w={S * 1.4} h={S * 1.4} color="#E8D6B0"><DrownedSkull decorative /></At>
+        <text x={westX - S * 2.1} y={-H * 12.6 + S * 1.8} textAnchor="middle" className="hand" fontSize="15" fill="#C9A0A8">none returned</text>
+        <At x={minX + S * 0.6} y={-H * 0.5} w={S * 2} h={S} color="#9EC4BC"><Waves decorative /></At>
+        <At x={maxX - S * 2.6} y={-H * 20} w={S * 2} h={S} color="#6E8C88"><Waves decorative /></At>
+        <text x={westX - S * 2} y={-H * 9 - S * .35} textAnchor="middle" className="hand" fontSize="16" fill="#E8A090" transform={`rotate(-6 ${westX - S * 2} ${-H * 9})`}>here be pirates</text>
+        <text x={eastX + S * 2} y={-H * 9 - S * .35} textAnchor="middle" className="hand" fontSize="16" fill="#A8C8E0" transform={`rotate(6 ${eastX + S * 2} ${-H * 9})`}>home &amp; harbour</text>
       </g>
+      {/* ink blots, water stains and burnt edges over everything but the pieces in play */}
+      <rect x={minX} y={minY} width={maxX - minX} height={maxY - minY} filter={`url(#${uid}blot)`} opacity=".35" pointerEvents="none" />
+      <rect x={minX} y={minY} width={maxX - minX} height={maxY - minY} fill={`url(#${uid}burn)`} pointerEvents="none" />
 
       {/* the supply line of the long voyage */}
       {line !== null && (() => { const y = -(line - .5) * H; return (
@@ -143,7 +159,7 @@ export function Board({ map, path, used, lastColor, className = '', showArrows =
 
 function Hex({ s, used }: { s: Space; used: boolean }) {
   const [x, y] = xy(s.c, s.r);
-  const fill = s.terrain === 'reach' ? 'rgb(110 30 140 / .35)' : s.terrain === 'harbour' ? 'rgb(234 214 168 / .7)' : s.terrain === 'shallows' ? 'rgb(79 224 212 / .18)' : 'rgb(255 255 255 / .03)';
+  const fill = s.terrain === 'reach' ? 'rgb(40 6 22 / .5)' : s.terrain === 'harbour' ? 'rgb(234 214 168 / .45)' : s.terrain === 'shallows' ? 'rgb(120 170 160 / .12)' : 'rgb(255 255 255 / .02)';
   const a = s.action;
   return (
     <g>

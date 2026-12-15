@@ -167,6 +167,8 @@ body { margin: 0; min-height: 100dvh; }
 .spin-slow { animation: spin 40s linear infinite; }
 @keyframes needle { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(18deg); } }
 .needle { animation: needle 3.6s ease-in-out infinite; transform-origin: 50% 50%; transform-box: fill-box; }
+@keyframes glare { 0%, 86%, 100% { opacity: 1; } 90%, 94% { opacity: .15; } }
+.glare { animation: glare 6s ease-in-out infinite; }
 @keyframes writhe { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
 .writhe { animation: writhe 5s ease-in-out infinite; transform-origin: 50% 100%; transform-box: fill-box; }
 
@@ -174,4 +176,4 @@ html[data-contrast="high"] { --color-mute: #DDE6EA; }
 html[data-contrast="high"] .parchment, html[data-contrast="high"] .page { background-image: none; box-shadow: none; background-color: #F2E6CC; color: #000; }
 html[data-contrast="high"] .tar, html[data-contrast="high"] .wood { background-image: none; background-color: #000; }
 html[data-motion="reduce"] *, html[data-motion="reduce"] *::before { animation: none !important; transition: none !important; }
-@media (prefers-reduced-motion: reduce) { .sway, .drift, .spin-slow, .needle, .writhe { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sway, .drift, .spin-slow, .needle, .writhe, .glare { animation: none; } }

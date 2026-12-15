@@ -597,30 +597,49 @@ export function Kraken({ className, decorative, paper = PARCH }: Base & Paper) {
     [[[236, 160], [252, 110], [266, 68], [288, 44], [308, 48], [306, 64], [294, 60]], 14],
     [[[330, 160], [350, 130], [374, 126], [386, 140], [378, 152], [368, 144]], 11],
   ];
+  const mantle: Pt[] = [[160, 164], [154, 120], [162, 76], [182, 42], [204, 30], [228, 44], [244, 80], [250, 122], [244, 164]];
   return (
     <Svg viewBox="0 0 400 200" label="Kraken rising from the deep" decorative={decorative} className={className}>
-      <clipPath id={id}><rect width="400" height="158" /></clipPath>
+      <defs>
+        {/* flesh fades into black where it meets the water */}
+        <linearGradient id={id + 'f'} x1="0" y1="30" x2="0" y2="164" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="currentColor" /><stop offset=".65" stopColor="currentColor" /><stop offset="1" stopColor="#05070C" />
+        </linearGradient>
+        <radialGradient id={id + 'e'}><stop offset="0" stopColor="#F4E46A" /><stop offset=".45" stopColor="#C9A23A" stopOpacity=".55" /><stop offset="1" stopColor="#C9A23A" stopOpacity="0" /></radialGradient>
+        <clipPath id={id}><rect width="400" height="162" /></clipPath>
+      </defs>
+      {/* the black hole in the sea it rises from */}
+      <ellipse cx="204" cy="164" rx="196" ry="20" fill="#03080D" opacity=".75" stroke="none" />
       <g clipPath={`url(#${id})`}>
         {arms.map(([p, w], i) => {
           const s = sample(p, 4);
+          const pts = s.slice(3, -6).filter((_, k) => k % 2 === 0);
           return (
             <g key={i}>
-              <path d={taper(p, w, 2)} fill="currentColor" stroke="none" />
-              <path d={s.slice(3, -6).filter((_, k) => k % 2 === 0).map(([x, y], k) => circ(f(x), f(y), Math.max(0.8, (w / 6) * (1 - k / s.length * 1.6)))).join('')} fill={paper} stroke="none" />
+              <path d={taper(p, w, 2)} fill={`url(#${id}f)`} stroke="#05070C" strokeOpacity=".7" strokeWidth={1.6} />
+              <path d={curve(p)} stroke="#FFFFFF" strokeOpacity=".08" strokeWidth={w * .22} />
+              {pts.map(([x, y], k) => { const r = Math.max(0.9, (w / 6) * (1 - k / s.length * 1.6)); return (
+                <g key={k} stroke="none"><path d={circ(f(x), f(y), r)} fill={paper} opacity=".55" /><path d={circ(f(x), f(y), r * .45)} fill="#05070C" /></g>); })}
             </g>
           );
         })}
-        <path d={curve([[164, 162], [160, 118], [168, 74], [186, 44], [204, 34], [224, 48], [238, 82], [244, 122], [238, 162]], true)} fill={paper} strokeWidth={3.6} />
-        <path d={hatch(210, 50, 236, 150, 16, 8, 2, 3)} strokeWidth={1.4} />
-        <path d={hatch(180, 60, 196, 50, 3, 8, 10, 7)} strokeWidth={1.2} />
-        <path d={circ(190, 80, 3) + circ(214, 70, 2.5) + circ(198, 100, 2) + circ(222, 96, 3)} strokeWidth={1.4} />
-        <path d="M168 122Q182 110 196 122Q182 134 168 122ZM212 122Q226 110 240 122Q226 134 212 122Z" fill="currentColor" strokeWidth={1.6} />
-        <path d="M180 116Q183 122 180 128Q177 122 180 116ZM226 116Q229 122 226 128Q223 122 226 116Z" fill={paper} stroke="none" />
-        <path d="M168 112Q180 104 192 110M214 110Q226 104 238 112" strokeWidth={2.2} />
+        <path d={curve(mantle, true)} fill={`url(#${id}f)`} stroke="#05070C" strokeWidth={3} />
+        {/* ridges and scars on the mantle */}
+        <path d={hatch(214, 52, 240, 140, 16, 8, 2, 3)} stroke="#05070C" strokeOpacity=".55" strokeWidth={1.4} />
+        <path d="M178 66Q192 58 196 72M226 58Q236 66 232 80" stroke="#05070C" strokeOpacity=".6" strokeWidth={2} />
+        <path d={circ(190, 84, 3.4) + circ(216, 70, 2.6) + circ(200, 102, 2.2) + circ(228, 98, 3)} fill={paper} fillOpacity=".25" stroke="none" />
+        {/* glowing slit eyes under a heavy brow */}
+        <g className="glare">
+          <path d={circ(181, 122, 16) + circ(227, 122, 16)} fill={`url(#${id}e)`} stroke="none" />
+          <path d="M166 122Q181 109 196 122Q181 134 166 122ZM212 122Q227 109 242 122Q227 134 212 122Z" fill="#F4E46A" stroke="#05070C" strokeWidth={1.6} />
+          <path d="M181 113Q184 122 181 131Q178 122 181 113ZM227 113Q230 122 227 131Q224 122 227 113Z" fill="#05070C" stroke="none" />
+        </g>
+        <path d="M162 112Q178 100 198 114M210 114Q230 100 246 112" stroke="#05070C" strokeWidth={4} />
       </g>
-      <path d={waveRow(10, 160, 19, 20, 7)} stroke="#0E8C9A" strokeWidth={2.6} />
-      <path d={waveRow(30, 172, 17, 20, 5) + waveRow(60, 184, 14, 20, 4)} stroke="#14B8B5" strokeWidth={1.8} />
-      <path d={hatch(20, 164, 380, 164, 30, 3, 4, 5)} stroke="#0E8C9A" strokeWidth={1} />
+      {/* surf breaking around it */}
+      <path d={waveRow(10, 160, 19, 20, 7)} stroke="#0B4A58" strokeWidth={2.6} />
+      <path d={waveRow(150, 158, 5, 20, 6)} stroke="#D8E8E4" strokeOpacity=".55" strokeWidth={1.6} />
+      <path d={waveRow(30, 172, 17, 20, 5) + waveRow(60, 184, 14, 20, 4)} stroke="#0B4A58" strokeOpacity=".7" strokeWidth={1.8} />
     </Svg>
   );
 }
@@ -634,11 +653,11 @@ export function Ship({ className, decorative, sail = PARCH }: Base & { sail?: st
       <path d="M30 60V14M50 60V8M70 60V16M86 60L98 48M98 48L86 30" stroke="#5A2E10" strokeWidth={2.4} />
       <path d={sails(30, 20, 11) + sails(50, 13, 13) + sails(70, 22, 10)} fill={sail} stroke="#5A2E10" strokeWidth={2} />
       <path d="M84 56L86 32L96 50Z" fill={sail} stroke="#5A2E10" strokeWidth={1.8} />
-      <path d="M50 8L62 10L50 13Z" fill="#E0342B" stroke="#8C140F" strokeWidth={1.4} />
-      <path d="M8 58L18 58L18 52L28 52L28 60L80 58L92 54C90 66 82 76 62 78L32 78C20 77 12 70 8 58Z" fill="#B0602A" stroke="#4A2208" strokeWidth={1.6} />
-      <path d="M12 66C30 70 70 70 90 62" stroke="#E0342B" strokeWidth={3} />
-      <path d="M22 72H76" stroke="#F5B83D" strokeWidth={1.4} strokeDasharray="2 3" />
-      <path d={waveRow(6, 84, 4, 11, 4) + waveRow(54, 84, 4, 11, 4)} stroke="#14B8B5" strokeWidth={2.4} />
+      <path d="M50 8L62 10L50 13Z" fill="#7A1E1A" stroke="#2A0A08" strokeWidth={1.4} />
+      <path d="M8 58L18 58L18 52L28 52L28 60L80 58L92 54C90 66 82 76 62 78L32 78C20 77 12 70 8 58Z" fill="#5A3018" stroke="#1A0C04" strokeWidth={1.6} />
+      <path d="M12 66C30 70 70 70 90 62" stroke="#7A1E1A" strokeWidth={3} />
+      <path d="M22 72H76" stroke="#B08A48" strokeWidth={1.4} strokeDasharray="2 3" />
+      <path d={waveRow(6, 84, 4, 11, 4) + waveRow(54, 84, 4, 11, 4)} stroke="#3E8A88" strokeWidth={2.4} />
       <path d="M20 92h14M48 92h22" strokeWidth={1.2} />
     </Svg>
   );
@@ -657,11 +676,46 @@ export function SeaMonster({ className, decorative }: Base) {
         <path d={taper([[70, 70], [78, 52], [86, 70]], 8, 7)} />
         <path d={taper([[88, 68], [92, 56], [96, 48]], 6, 1.4)} />
       </g>
-      <path d={circ(42, 26, 1.6)} fill={PARCH} stroke="none" />
+      {/* fangs, a dorsal fin and one glowing eye */}
+      <path d="M46 31l2 4l2 -3.6l2 3.4l2 -3M40 36l2 -3l2 3l2 -3" fill={BONE} stroke="none" />
+      <path d="M22 40L14 34L22 32L16 26L25 26L22 20L30 24" fill="currentColor" stroke="currentColor" strokeWidth={1} />
+      <path d={circ(42, 26, 3.6)} fill="#F4E46A" opacity=".35" stroke="none" />
+      <path d={circ(42, 26, 1.8)} fill="#F4E46A" stroke="none" />
       <path d="M92 50L98 42M92 52L100 50" strokeWidth={1.6} />
-      <path d="M48 52l4 -3M54 50l4 -1M74 58l3 -3" strokeWidth={1} stroke={PARCH} />
-      <path d={waveRow(4, 66, 8, 12, 4)} strokeWidth={2} />
-      <path d={waveRow(12, 76, 6, 12, 3)} strokeWidth={1.2} />
+      <path d="M48 52l4 -3M54 50l4 -1M74 58l3 -3" strokeWidth={1} stroke="#6E8C88" />
+      <path d={waveRow(4, 66, 8, 12, 4)} stroke="#6E8C88" strokeWidth={2} />
+      <path d={waveRow(12, 76, 6, 12, 3)} stroke="#6E8C88" strokeWidth={1.2} />
+    </Svg>
+  );
+}
+
+/** A broken hull with a snapped mast, half sunk. */
+export function Wreck({ className, decorative }: Base) {
+  return (
+    <Svg viewBox="0 0 100 80" label="Shipwreck" decorative={decorative} className={className}>
+      <path d="M10 56L22 40L70 34L88 44L80 58Z" fill="currentColor" strokeWidth={1.6} stroke="#0A0605" />
+      <path d="M26 42L28 54M40 38L42 54M54 36L56 54M68 36L70 52" stroke="#5A3A24" strokeWidth={1.4} />
+      <path d="M44 38L30 6M30 6L22 14" stroke="currentColor" strokeWidth={3} />
+      <path d="M31 9L48 16L36 22Z" fill="#6E5A48" stroke="#0A0605" strokeWidth={1} opacity=".85" />
+      <path d="M62 34L76 18" stroke="currentColor" strokeWidth={2.4} />
+      <path d={waveRow(2, 58, 8, 12, 4)} stroke="#6E8C88" strokeWidth={2} />
+      <path d={waveRow(10, 68, 6, 13, 3)} stroke="#6E8C88" strokeOpacity=".7" strokeWidth={1.4} />
+    </Svg>
+  );
+}
+
+/** A skull half under the waterline: someone sailed here. */
+export function DrownedSkull({ className, decorative }: Base) {
+  return (
+    <Svg label="Drowned skull" decorative={decorative} className={className}>
+      <path d="M26 54C22 30 36 16 50 16C64 16 78 30 74 54C72 62 66 64 64 70H36C34 64 28 62 26 54Z" fill="currentColor" stroke="#0A0605" strokeWidth={2} />
+      <path d="M33 44Q40 36 46 46Q40 54 33 44ZM54 46Q60 36 67 44Q60 54 54 46Z" fill="#0A0605" stroke="none" />
+      <path d={circ(40, 45, 1.6) + circ(60, 45, 1.6)} fill="#C9A23A" stroke="none" />
+      <path d="M47 58L50 52L53 58Z" fill="#0A0605" stroke="none" />
+      <path d="M40 66V72M46 66V73M52 66V73M58 66V72" stroke="#0A0605" strokeWidth={1.6} />
+      <rect x="0" y="68" width="100" height="32" fill="#1C4A52" opacity=".7" stroke="none" />
+      <path d={waveRow(4, 70, 8, 12, 4)} stroke="#9EC4BC" strokeWidth={2} />
+      <path d={waveRow(12, 82, 6, 13, 3)} stroke="#6E8C88" strokeWidth={1.3} />
     </Svg>
   );
 }
@@ -671,8 +725,8 @@ export function Island({ variant = 0, className, decorative }: Base & { variant?
     const top: Pt = [x + h * 0.12, y - h];
     return (
       <g>
-        <path d={curve([[x, y], [x - h * 0.08, y - h * 0.5], top])} stroke="#8A4513" strokeWidth={2.6} />
-        <path d={[[12, 2, 18, 10], [-12, -4, -18, 4], [8, -9, 17, -7], [-6, -10, -15, -10], [2, 8, -6, 14]].map(([a, b, c, d]) => taper([top, [top[0] + a * k, top[1] + b * k], [top[0] + c * k, top[1] + d * k]], 4.2 * k, 0.6)).join('')} fill="#2FAE4E" stroke="#176B2C" strokeWidth={0.8} />
+        <path d={curve([[x, y], [x - h * 0.08, y - h * 0.5], top])} stroke="#3A2414" strokeWidth={2.6} />
+        <path d={[[12, 2, 18, 10], [-12, -4, -18, 4], [8, -9, 17, -7], [-6, -10, -15, -10], [2, 8, -6, 14]].map(([a, b, c, d]) => taper([top, [top[0] + a * k, top[1] + b * k], [top[0] + c * k, top[1] + d * k]], 4.2 * k, 0.6)).join('')} fill="#2E4A2A" stroke="#14200F" strokeWidth={0.8} />
       </g>
     );
   };
@@ -683,8 +737,8 @@ export function Island({ variant = 0, className, decorative }: Base & { variant?
   ][variant];
   return (
     <Svg label="Island" decorative={decorative} className={className}>
-      <path d={shapes.coast} transform="translate(50 64) scale(1.12 1.24) translate(-50 -64)" fill="#7FF0E4" fillOpacity=".6" stroke="#0E8C9A" strokeWidth={0.9} strokeDasharray="2 3" />
-      <path d={shapes.coast} fill={variant === 1 ? '#A8D86A' : '#FFD98A'} strokeWidth={2.8} />
+      <path d={shapes.coast} transform="translate(50 64) scale(1.12 1.24) translate(-50 -64)" fill="#6E8C88" fillOpacity=".25" stroke="#9EC4BC" strokeOpacity=".6" strokeWidth={0.9} strokeDasharray="2 3" />
+      <path d={shapes.coast} fill={variant === 1 ? '#4A4A34' : '#9C8458'} strokeWidth={2.8} />
       {shapes.art}
     </Svg>
   );
@@ -883,10 +937,15 @@ export function Ritual({ ritual, className, decorative }: Base & { ritual: 'conv
 /** One arm with suckers along its inner edge. */
 function Arm({ p, w, fill, suckers, className }: { p: Pt[]; w: number; fill: string; suckers: string; className?: string }) {
   const s = sample(p, 5);
+  const pts = s.slice(4, -5).filter((_, k) => k % 3 === 0);
+  const r = (k: number) => Math.max(1.2, (w / 7) * (1 - k / pts.length));
   return (
     <g className={className}>
-      <path d={taper(p, w, 2.4)} fill={fill} stroke="none" />
-      <path d={s.slice(4, -5).filter((_, k) => k % 3 === 0).map(([x, y], k, a) => circ(f(x), f(y), Math.max(1.2, (w / 7) * (1 - k / a.length)))).join('')} fill={suckers} stroke="none" />
+      <path d={taper(p, w, 2.4)} fill={fill} stroke="#020509" strokeOpacity=".8" strokeWidth={2.4} />
+      {/* wet sheen along the top of the arm */}
+      <path d={curve(p)} stroke="#FFFFFF" strokeOpacity=".07" strokeWidth={w * .25} fill="none" />
+      <path d={pts.map(([x, y], k) => circ(f(x), f(y), r(k))).join('')} fill={suckers} opacity=".6" stroke="none" />
+      <path d={pts.map(([x, y], k) => circ(f(x), f(y), r(k) * .45)).join('')} fill="#020509" stroke="none" />
     </g>
   );
 }
@@ -913,7 +972,7 @@ export function HeroScene({ className }: { className?: string }) {
           <stop offset="0" stopColor="#050E1A" /><stop offset=".55" stopColor="#0E2E48" /><stop offset="1" stopColor="#1C5E74" />
         </linearGradient>
         <linearGradient id={id + 'w'} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#0F8C96" /><stop offset=".35" stopColor="#0A4F66" /><stop offset="1" stopColor="#051F2E" />
+          <stop offset="0" stopColor="#0B4E5A" /><stop offset=".35" stopColor="#08323F" /><stop offset="1" stopColor="#051F2E" />
         </linearGradient>
         <radialGradient id={id + 'm'} cx="0.5" cy="0.5" r="0.5">
           <stop offset="0" stopColor="#FFF1C4" stopOpacity=".6" /><stop offset=".3" stopColor="#4FE0D4" stopOpacity=".14" /><stop offset="1" stopColor="#4FE0D4" stopOpacity="0" />
@@ -936,15 +995,16 @@ export function HeroScene({ className }: { className?: string }) {
       {[0, 1, 2, 3, 4, 5, 6, 7].map(i => <path key={i} className={i % 2 ? 'drift' : undefined} d={waveRow(-40 + (i % 3) * 22, 458 + i * 42, 30 - i, 44 + i * 6, 8 + i * 2)} stroke="#4FE0D4" strokeOpacity={0.14 + i * 0.04} strokeWidth={1.6 + i * 0.35} />)}
       {/* something vast beneath the hull */}
       <path d={ring(620, 690, 300, 70, 4, 6, 30)} fill="#04263A" opacity=".45" />
-      <path d="M560 690Q575 680 590 690Q575 698 560 690ZM660 690Q675 680 690 690Q675 698 660 690Z" fill="#C49A54" opacity=".35" />
-      {arms.slice(2).map(([p, w], i) => <Arm key={i} p={p} w={w} fill="#8E1846" suckers="#E7A3BC" className="writhe" />)}
+      {/* its eyes, watching from under the hull */}
+      <g className="glare"><path d={circ(575, 690, 26) + circ(675, 690, 26)} fill="#F4E46A" opacity=".05" /><path d="M556 690Q575 678 594 690Q575 700 556 690ZM656 690Q675 678 694 690Q675 700 656 690Z" fill="#E8D040" opacity=".8" /><path d="M575 682Q578 690 575 698Q572 690 575 682ZM675 682Q678 690 675 698Q672 690 675 682Z" fill="#05070C" /></g>
+      {arms.slice(2).map(([p, w], i) => <Arm key={i} p={p} w={w} fill="#3A1424" suckers="#9C6B78" className="writhe" />)}
       {/* the ship */}
       <g className="sway"><svg x="430" y="300" width="340" height="340" viewBox="0 0 100 100" color="#5A2E10" overflow="visible">
-        <Ship sail="#EAD6A8" decorative />
+        <Ship sail="#B8A882" decorative />
       </svg></g>
       <path d={waveRow(380, 618, 9, 48, 12)} stroke="#DFF7F2" strokeOpacity=".6" strokeWidth={2.6} />
       <path d={hatch(400, 630, 820, 630, 30, 4, 10, 3)} stroke="#DFF7F2" strokeOpacity=".3" strokeWidth={1.2} />
-      {arms.slice(0, 2).map(([p, w], i) => <Arm key={i} p={p} w={w} fill="#8E1846" suckers="#E7A3BC" className="writhe" />)}
+      {arms.slice(0, 2).map(([p, w], i) => <Arm key={i} p={p} w={w} fill="#3A1424" suckers="#9C6B78" className="writhe" />)}
       <path d={waveRow(-30, 760, 14, 96, 20)} stroke="#4FE0D4" strokeOpacity=".5" strokeWidth={3} />
       <rect y="760" width="1200" height="40" fill="#051F2E" />
     </svg>
@@ -952,7 +1012,7 @@ export function HeroScene({ className }: { className?: string }) {
 }
 
 /** Tentacles reaching in from the edges of the screen. Content in the middle stays clear. */
-export function Tentacles({ className, color = '#8E1846', suckers = '#E7A3BC' }: { className?: string; color?: string; suckers?: string }) {
+export function Tentacles({ className, color = '#3A1424', suckers = '#9C6B78' }: { className?: string; color?: string; suckers?: string }) {
   const arms: [Pt[], number][] = [
     [[[-20, 900], [60, 760], [40, 600], [120, 520], [200, 540], [190, 600], [150, 590]], 70],
     [[[180, 920], [230, 820], [330, 780], [390, 820], [370, 860]], 38],
