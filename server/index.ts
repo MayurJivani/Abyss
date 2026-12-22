@@ -40,6 +40,8 @@ const save = () => {
 
 const app = express();
 app.disable('x-powered-by');
+// Set here so Caddy's shared `?Permissions-Policy` (camera=(), microphone=()) stands aside: Knock needs the mic, Scan the camera.
+app.use((_q, s, next) => { s.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()'); next(); });
 const server = createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 8_000, cors: process.env.NODE_ENV === 'production' ? undefined : { origin: true } });
 

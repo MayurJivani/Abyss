@@ -45,6 +45,12 @@ async function crew(n: number) {
 }
 
 describe('a ship over sockets', () => {
+  it('lets the page use its own mic and camera for Knock and Scan', async () => {
+    const p = (await fetch(`${URL}/healthz`)).headers.get('permissions-policy');
+    expect(p).toContain('microphone=(self)');
+    expect(p).toContain('camera=(self)');
+  });
+
   it('deals private roles, keeps the TV blind and lets only the right hands act', async () => {
     const all = await crew(6);
     const tv = new Device();

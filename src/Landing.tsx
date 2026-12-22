@@ -4,6 +4,7 @@ import { call, go, saveToken } from './net';
 import { Emblem, Wordmark, FactionSigil, HeroScene, Seal, CompassRose } from './art';
 import { FACTION, TUTORIAL } from './text';
 import { Prefs, Sheet } from './ui';
+import { KnockListen, QrScanner } from './join';
 
 export function Landing() {
   const [mode, setMode] = useState<'create' | 'join' | null>(null);
@@ -12,6 +13,8 @@ export function Landing() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [opts, setOpts] = useState(false);
+  const [scan, setScan] = useState(false);
+  const board = (room: string) => { localStorage.setItem('abyss:name', name); go(`/${room}`); };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
@@ -63,6 +66,11 @@ export function Landing() {
               <motion.form onSubmit={submit} className="flex flex-col gap-4 mt-4" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
                 {mode === 'join' && <label className="flex flex-col gap-1"><span className="label">Ship's code</span>
                   <input className="field tracking-[.4em] uppercase" style={{ fontFamily: 'var(--font-display)', fontSize: '1.9rem' }} value={code} onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4))} placeholder="KRKN" autoCapitalize="characters" autoComplete="off" /></label>}
+                {mode === 'join' && (scan ? <QrScanner onScan={board} onClose={() => setScan(false)} /> : (
+                  <div className="grid grid-cols-2 gap-3 items-start">
+                    <button type="button" className="btn" onClick={() => setScan(true)}>Scan QR</button>
+                    <KnockListen onCode={board} />
+                  </div>))}
                 <label className="flex flex-col gap-1"><span className="label">Your name aboard</span>
                   <input className="field" value={name} maxLength={16} onChange={e => setName(e.target.value)} autoComplete="nickname" placeholder="sign here" /></label>
                 {err && <p role="alert" className="text-blood font-bold">{err}</p>}

@@ -10,6 +10,7 @@ import { Card, Dossier, FactionTag, JoinQR, Logbook, Prefs, Sheet, Token, useCou
 import { Emblem, FactionSigil, Ritual as RitualArt, Wordmark, ActionIcon, Seal, Tentacles } from './art';
 import { FACTION, MAP_ACTION, RITUAL, ROLE_NAME, TUTORIAL, narrate, nameOf, roleFaction, DIR, CARD_NAME } from './text';
 import { sfx, startAmbience } from './sound';
+import { KnockAnnounce } from './join';
 
 type G = NonNullable<View['game']>;
 
@@ -66,6 +67,7 @@ function Dock({ v, onOpts }: { v: View; onOpts: () => void }) {
               <span className="text-3xl font-bold">{location.host}</span>
               <span className="label mt-4">Ship's code</span>
               <span className="display text-[8.5rem] leading-[.9] tracking-[.12em] text-ink" aria-label={`Room code ${v.room.split('').join(' ')}`}>{v.room}</span>
+              <KnockAnnounce code={v.room} />
             </div>
           </div>
           <div className="border-2 border-dashed border-brown/50 rounded-sm p-5 flex flex-col gap-2 max-w-2xl mt-auto relative">
