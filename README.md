@@ -23,7 +23,7 @@ npm run typecheck
 npm run e2e        # builds, then plays a whole game in headless Chromium: e2e/play.ts [players] [quick|long]
 ```
 
-`npm start` serves the built site and the socket on one port (`PORT`, default 4511). Rooms persist to `ABYSS_DATA` (default `./data`), so a restart resumes every table.
+`npm start` serves the built site and the socket on one port (`PORT`, default 4511). Rooms persist to `ABYSS_DATA` (default `./data`), so a restart resumes every table. Futile Club sign-in needs `PUBLIC_URL` (this site's origin) and optionally `CLUB_URL` (default `https://club.futile.studio`).
 
 ## Layout
 

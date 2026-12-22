@@ -11,6 +11,7 @@ import { Board, Legend } from './Board';
 import { FACTION, MAP_ACTION, RITUAL, ROLE_NAME, TUTORIAL, DIR, CARD_NAME, narrate, nameOf, roleFaction } from './text';
 import { crewText } from './Console';
 import { sfx } from './sound';
+import { ClubTicket } from './club';
 
 type G = NonNullable<View['game']>;
 type S = NonNullable<View['secret']>;
@@ -42,6 +43,7 @@ function Boarding({ room, error, join }: { room: string; error: string | null; j
           {err && <p role="alert" className="warn">{err}</p>}
           <button className="btn stamp" disabled={busy || !name.trim()}>{busy ? 'Climbing aboard' : 'Climb aboard'}</button>
         </div>
+        <ClubTicket join />
         <button type="button" className="btn" onClick={() => go('/')}>Back to the docks</button>
       </form>
     </Shell>

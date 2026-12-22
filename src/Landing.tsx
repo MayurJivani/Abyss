@@ -5,6 +5,7 @@ import { Emblem, Wordmark, FactionSigil, HeroScene, Seal, CompassRose } from './
 import { FACTION, TUTORIAL } from './text';
 import { Prefs, Sheet } from './ui';
 import { KnockListen, QrScanner } from './join';
+import { ClubTicket } from './club';
 
 export function Landing() {
   const [mode, setMode] = useState<'create' | 'join' | null>(null);
@@ -49,6 +50,7 @@ export function Landing() {
             <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: .4, duration: 1 }} className="display text-4xl sm:text-5xl leading-[1.05] text-bone drop-shadow-[0_2px_8px_rgb(0_0_0/.8)]">The sea remembers everything.</motion.p>
             <p className="text-lg sm:text-xl text-[#D5E3E6] max-w-[44ch] drop-shadow-[0_1px_4px_rgb(0_0_0/.9)]">Three loyalties. One ship. An ocean full of secrets. Five to eleven players on one TV, every phone a private log.</p>
             <p className="hand text-3xl text-gold -rotate-2 origin-left">Trust the crew. Fear the deep.</p>
+            <ClubTicket />
           </div>
 
           {/* the boarding papers */}

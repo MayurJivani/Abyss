@@ -137,6 +137,27 @@ body { margin: 0; min-height: 100dvh; }
 .stamp.btn-gold { background: linear-gradient(180deg, #FFD266, #F2A81E); border-color: #B86A14; color: #4A2508; text-shadow: none; box-shadow: inset 0 0 0 3px #F5B83D, inset 0 0 0 4.5px rgb(255 255 255 / .6), 0 5px 0 #B86A14; }
 .stamp:disabled { filter: saturate(.3); }
 
+/* Futile Club: a letter of marque with Nil pressed into pink wax. */
+.club-ticket {
+  display: flex; align-items: center; gap: .9rem; min-height: 64px; max-width: 26rem; padding: .55rem 1.4rem .55rem .7rem; margin-left: 10px;
+  border-radius: 2px; text-decoration: none; rotate: -1.2deg;
+  transition: rotate .2s, translate .2s, filter .2s;
+}
+.club-seal {
+  display: grid; place-items: center; flex-shrink: 0; width: 58px; height: 58px; margin-left: -24px;
+  border-radius: 47% 53% 50% 48% / 52% 46% 54% 48%;
+  background: radial-gradient(circle at 38% 32%, #FF7DB4, #E0186E 55%, #9C0B47);
+  box-shadow: inset 0 0 0 4px rgb(120 0 50 / .35), inset 0 -3px 4px rgb(60 0 25 / .45), 0 3px 5px rgb(0 0 0 / .45);
+}
+.club-cat { width: 40px; overflow: visible; rotate: -8deg; transition: rotate .3s; }
+.club-star { transform-box: fill-box; transform-origin: center; transition: rotate .6s; }
+a.club-ticket:hover { rotate: 0deg; translate: 0 -2px; filter: drop-shadow(0 6px 8px rgb(0 0 0 / .45)); }
+a.club-ticket:hover .club-cat { rotate: 8deg; }
+a.club-ticket:hover .club-star { rotate: 144deg; }
+a.club-ticket:active { translate: 0 2px; filter: none; transition-duration: .05s; }
+a.club-ticket:focus-visible { outline-offset: 5px; }
+@media (prefers-reduced-motion: reduce) { .club-ticket, .club-cat, .club-star { transition: none; } a.club-ticket:hover .club-star { rotate: none; } }
+
 .field { width: 100%; min-height: 50px; padding: 0 .9rem; background: rgb(255 250 235 / .08); border: 1.5px solid #4FB8C8; border-radius: 3px; color: inherit; font-size: 1.1rem; }
 .page .field, .parchment .field { background: rgb(255 250 235 / .45); border-color: #9A8167; border-width: 0 0 2px; border-radius: 0; font-family: var(--font-hand); font-size: 1.7rem; }
 .field:focus { border-color: var(--color-gold); outline: none; }

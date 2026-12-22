@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { Server, type Socket } from 'socket.io';
 import * as E from '../shared/engine';
+import { clubRoutes } from './club';
+import { createClubSso } from './club-sso.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = process.env.ABYSS_DATA ?? join(root, 'data');
@@ -46,6 +48,8 @@ const server = createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 8_000, cors: process.env.NODE_ENV === 'production' ? undefined : { origin: true } });
 
 app.get('/healthz', (_q, s) => { s.json({ ok: true }); }); // no room count: nothing to enumerate
+// PUBLIC_URL is the origin the browser sees; in dev that is Vite, which proxies /auth/club here.
+app.use(clubRoutes(createClubSso({ client: 'abyss', publicUrl: process.env.PUBLIC_URL ?? 'http://localhost:5190', clubUrl: process.env.CLUB_URL || undefined })));
 const dist = join(root, 'dist');
 if (existsSync(dist)) {
   app.use(express.static(dist, { maxAge: '1h', index: false }));
