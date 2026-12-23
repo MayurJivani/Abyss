@@ -12,7 +12,7 @@ export const MUTINY_REVEAL_MS = 7_000, RITUAL_MS = 20_000;
 export const AVATARS = 12;
 
 export interface Player { id: string; token: string; name: string; avatar: number; ready: boolean; connected: boolean }
-export interface Settings { map: MapId; seats: number; tutorial: boolean; characters: boolean; secretBallot: boolean }
+export interface Settings { map: MapId; seats: number; tutorial: boolean; characters: boolean; secretBallot: boolean; quickContinue: boolean }
 
 export interface Hand { // one player's game state
   role: Role; startRole: Role; convertedRound: number | null;
@@ -85,6 +85,7 @@ export interface Game {
   notes: Record<string, NoteEntry[]>;
   log: Event[]; voyages: Voyage[];
   result: { winner: Faction; reason: string } | null;
+  hold?: { until: number; done: string[] } | null; // a breather after each step, so the table can follow
 }
 
 export interface Room { code: string; host: string | null; players: Player[]; settings: Settings; game: Game | null; seq: number }
@@ -97,7 +98,7 @@ const ROOM_ALPHABET = 'BCDFGHJKLMNPQRSTVWXZ';
 export const roomCode = (rng: Rng) => Array.from({ length: 4 }, () => ROOM_ALPHABET[Math.floor(rng() * ROOM_ALPHABET.length)]).join('');
 
 export function createRoom(code: string): Room {
-  return { code, host: null, players: [], game: null, seq: 0, settings: { map: 'quick', seats: MAX_PLAYERS, tutorial: true, characters: true, secretBallot: false } };
+  return { code, host: null, players: [], game: null, seq: 0, settings: { map: 'quick', seats: MAX_PLAYERS, tutorial: true, characters: true, secretBallot: false, quickContinue: false } };
 }
 
 // ---------- lobby ----------
@@ -161,7 +162,7 @@ export function configure(room: Room, pid: string, s: Partial<Settings>) {
     if (n < room.players.length) fail('More sailors are aboard than that.');
     next.seats = n;
   }
-  for (const k of ['tutorial', 'characters', 'secretBallot'] as const) if (s[k] !== undefined) next[k] = !!s[k];
+  for (const k of ['tutorial', 'characters', 'secretBallot', 'quickContinue'] as const) if (s[k] !== undefined) next[k] = !!s[k];
   room.settings = next;
 }
 
@@ -584,12 +585,39 @@ function settleRitual(g: Game, rng: Rng, now: number) {
 export function tick(room: Room, now: number, rng: Rng): boolean {
   const g = room.game;
   if (!g) return false;
+  if (g.hold) { if (g.hold.until > now) return false; g.hold = null; return true; }
   if (g.phase === 'mutiny' && g.mutiny!.until! <= now) { settleMutiny(g, rng, room); return true; }
   if (g.phase === 'resolve' && g.pending?.k === 'ritual' && g.pending.until <= now) { settleRitual(g, rng, now); return true; }
   return false;
 }
 export const deadline = (g: Game | null): number | null =>
-  g?.phase === 'mutiny' ? g.mutiny!.until : g?.phase === 'resolve' && g.pending?.k === 'ritual' ? g.pending.until : null;
+  g?.hold ? g.hold.until : g?.phase === 'mutiny' ? g.mutiny!.until : g?.phase === 'resolve' && g.pending?.k === 'ritual' ? g.pending.until : null;
+
+// ---------- breathers ----------
+
+const BIG_MOMENTS: Event['k'][] = ['sail', 'mutiny', 'feed', 'jump', 'ritual', 'drunk', 'captain'];
+
+/** After an order moves the table, pause so everyone can see what happened. Timed phases already pause on their own. */
+export function breathe(room: Room, before: { log: number; phase: Phase }, ms: number, now: number) {
+  const g = room.game;
+  if (!g || ms <= 0 || g.phase === 'over' || g.phase === 'gathering' || deadline(g) !== null) return;
+  const fresh = g.log.slice(before.log);
+  if (!fresh.length && g.phase === before.phase) return;
+  g.hold = { until: now + (fresh.some(e => BIG_MOMENTS.includes(e.k)) ? ms * 1.5 : ms), done: [] };
+}
+
+export const held = (g: Game | null, now: number) => !!g?.hold && g.hold.until > now;
+
+/** With the house rule on, half the living crew tapping Continue ends the breather early. */
+export function carryOn(room: Room, pid: string) {
+  const g = game(room);
+  if (!room.settings.quickContinue) fail('The breather runs its course on this ship.');
+  const me = g.ps[pid] ?? fail('You are not aboard.');
+  if (!me.alive) fail('The drowned keep their silence.');
+  if (!g.hold) return;
+  if (!g.hold.done.includes(pid)) g.hold.done.push(pid);
+  if (g.hold.done.length * 2 >= alive(g).length) g.hold = null;
+}
 
 // ---------- characters ----------
 
@@ -690,6 +718,7 @@ export interface View {
     nav: null | { emergency: boolean; filed: ('captain' | 'lieutenant')[]; logbook: number; final: NavCard | null };
     pending: null | { k: Pending['k']; by: string | null; until: number | null; ritual: Ritual | null };
     awaiting: string[];
+    hold: Game['hold'];
     log: Event[];
     result: Game['result'];
     reveal: null | { roles: Record<string, { role: Role; startRole: Role; convertedRound: number | null; character: string | null }>; voyages: Voyage[]; winners: string[] };
@@ -729,7 +758,7 @@ export function view(room: Room, pid: string | null): View {
     tie: g.tie,
     nav: g.nav && { emergency: g.nav.emergency, filed: (['captain', 'lieutenant'] as const).filter(k => g.nav!.kept[k]), logbook: g.phase === 'navigate' ? 0 : g.nav.logbook.length, final: g.phase === 'resolve' || over ? g.nav.final : null },
     pending: pend && { k: pend.k, by: pend.k === 'ritual' ? null : pend.by, until: pend.k === 'ritual' ? pend.until : null, ritual: pend.k === 'ritual' ? pend.ritual : null },
-    awaiting: awaiting(g), log: g.log, result: g.result,
+    awaiting: g.hold ? [] : awaiting(g), hold: g.hold ?? null, log: g.log, result: g.result,
     reveal: over ? {
       roles: Object.fromEntries(g.order.map(id => [id, { role: g.ps[id].role, startRole: g.ps[id].startRole, convertedRound: g.ps[id].convertedRound, character: g.ps[id].character }])),
       voyages: g.voyages, winners: winners(g),

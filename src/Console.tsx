@@ -6,7 +6,7 @@ import { CREW } from '../shared/rules';
 import { CHARACTER } from '../shared/characters';
 import { useRoom } from './net';
 import { Board, Legend, ACTION_MEDAL } from './Board';
-import { Card, Divider, Dossier, FactionTag, Heading, JoinQR, Logbook, Prefs, Sheet, Token, useCountdown, CARD_COLOR, CARD_INK } from './ui';
+import { BreatherBar, Card, Divider, Dossier, FactionTag, Heading, JoinQR, Logbook, Prefs, Sheet, Token, useCountdown, CARD_COLOR, CARD_INK } from './ui';
 import { Emblem, FactionSigil, Ritual as RitualArt, Wordmark, ActionIcon, Seal, Tentacles } from './art';
 import { FACTION, MAP_ACTION, RITUAL, ROLE_NAME, TUTORIAL, narrate, nameOf, roleFaction, DIR, CARD_NAME } from './text';
 import { sfx, startAmbience } from './sound';
@@ -194,7 +194,13 @@ function Crew({ v, g }: { v: View; g: G }) {
 function Now({ v, g }: { v: View; g: G }) {
   const n = (id: string | null | undefined) => nameOf(v, id);
   const secs = useCountdown(g.mutiny?.until ?? g.pending?.until);
-  const body = (() => {
+  const last = g.log.at(-1);
+  const body = g.hold ? (
+    <div className="flex flex-col gap-4">
+      <Step title="All eyes on the chart" text={last ? narrate(v, last) : ''} />
+      <BreatherBar hold={g.hold} need={v.settings.quickContinue ? Math.ceil(v.players.filter(p => p.alive).length / 2) : undefined} />
+    </div>
+  ) : (() => {
     switch (v.phase) {
       case 'gathering': return <Step title="Secrets are dealt" text="Look at your phone in private. Pirates, you now know your crew. Tap “I have seen it” when done." />;
       case 'appoint': return <Step title={`${n(g.captain)} commands`} text="The Captain names a Lieutenant and a Navigator. Off-duty sailors may not serve. Make your case." />;

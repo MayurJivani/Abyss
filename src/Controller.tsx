@@ -6,7 +6,7 @@ import { CREW, MAX_PLAYERS, MIN_PLAYERS, mutinyThreshold } from '../shared/rules
 import { CHARACTER, CHARACTERS } from '../shared/characters';
 import { act, go, useRoom } from './net';
 import { Avatar, CharacterArt, CompassRose, Emblem, FactionSigil, Ritual as RitualArt, Kraken, ActionIcon, Seal } from './art';
-import { Card, Divider, FactionTag, Heading, Logbook, Prefs, Sheet, Token, useCountdown, CARD_COLOR } from './ui';
+import { BreatherBar, Card, Divider, FactionTag, Heading, Logbook, Prefs, Sheet, Token, useCountdown, CARD_COLOR } from './ui';
 import { Board, Legend } from './Board';
 import { FACTION, MAP_ACTION, RITUAL, ROLE_NAME, TUTORIAL, DIR, CARD_NAME, narrate, nameOf, roleFaction } from './text';
 import { crewText } from './Console';
@@ -162,8 +162,8 @@ function Lobby({ v }: { v: View }) {
               <button className="btn min-h-10 w-10 px-0" onClick={() => set({ seats: v.settings.seats + 1 })} disabled={v.settings.seats >= MAX_PLAYERS} aria-label="More berths">+</button>
             </span>
           </label>
-          {([['characters', 'Deal character cards'], ['tutorial', 'Tutorial hints'], ['secretBallot', 'House rule: never show who fired in a mutiny']] as const).map(([k, t]) => (
-            <label key={k} className="flex items-center justify-between gap-4 min-h-11">{t}<input type="checkbox" className="toggle" checked={v.settings[k]} onChange={e => set({ [k]: e.target.checked })} /></label>
+          {([['characters', 'Deal character cards'], ['tutorial', 'Tutorial hints'], ['secretBallot', 'House rule: never show who fired in a mutiny'], ['quickContinue', 'House rule: half the crew can tap Continue to skip a pause']] as const).map(([k, t]) => (
+            <label key={k} className="flex items-center justify-between gap-4 min-h-11">{t}<input type="checkbox" className="toggle" checked={!!v.settings[k]} onChange={e => set({ [k]: e.target.checked })} /></label>
           ))}
           <ul className="flex flex-col gap-2">
             {v.players.filter(p => p.id !== me.id).map(p => (
@@ -259,10 +259,10 @@ function Orders({ v, g, s }: { v: View; g: G; s: S }) {
     <div className="flex flex-col gap-5">
       <section className={`panel p-4 pt-5 ${g.awaiting.includes(me) ? 'panel-lit' : ''}`}>
         {g.awaiting.includes(me) && <span className="tag absolute -top-6 right-2 bg-gold text-outline">Your order</span>}
-        <Phase v={v} g={g} s={s} o={o} />
+        {g.hold ? <Breather v={v} g={g} o={o} /> : <Phase v={v} g={g} s={s} o={o} />}
         {o.err && <p role="alert" className="warn mt-3">{o.err}</p>}
       </section>
-      <Ability v={v} s={s} />
+      {!g.hold && <Ability v={v} s={s} />}
       {host && stuck && <button className="btn" onClick={() => o.send('nudge')}>Hurry absent sailors ({g.awaiting.map(n).join(', ')})</button>}
       {meP.tongueless && <p className="warn text-center">Your tongue is gone. Sounds and gestures only.</p>}
       {!g.awaiting.includes(me) && <div className="parchment folds rounded-[2px] p-1"><Board map={g.map} path={g.path} used={g.used} lastColor={lastColor(g)} className="w-full max-h-[48vh]" /></div>}
@@ -297,6 +297,20 @@ function Phase({ v, g, s, o }: { v: View; g: G; s: S; o: O }) {
     case 'resolve': return <Resolve v={v} g={g} s={s} o={o} secs={secs} />;
     default: return <Wait title="The ship sails on" text="" />;
   }
+}
+
+function Breather({ v, g, o }: { v: View; g: G; o: O }) {
+  const hold = g.hold!, last = g.log.at(-1), mine = hold.done.includes(v.me!);
+  const need = Math.ceil(v.players.filter(p => p.alive).length / 2);
+  return (
+    <div className="text-center py-4 flex flex-col items-center gap-3">
+      <span className="label">All eyes on the chart</span>
+      <motion.h2 key={g.log.length} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="display text-2xl leading-tight">{last ? narrate(v, last) : 'Steady as she goes'}</motion.h2>
+      <Divider className="w-40" />
+      <BreatherBar hold={hold} need={v.settings.quickContinue ? need : undefined} />
+      {v.settings.quickContinue && <button className="btn stamp w-full" disabled={mine || o.busy} onClick={() => o.send('continue')}>{mine ? 'Waiting on the crew' : 'Continue'}</button>}
+    </div>
+  );
 }
 
 const Wait = ({ title, text }: { title: string; text: string }) => (

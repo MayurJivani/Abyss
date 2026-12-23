@@ -117,6 +117,18 @@ export function Dossier({ p, notes, tag, highlight, size = 'md', className = '' 
   );
 }
 
+/** The breather after each step: a draining gold bar, plus the Continue tally when that house rule is on. */
+export function BreatherBar({ hold, need }: { hold: { until: number; done: string[] }; need?: number }) {
+  return (
+    <div className="w-full flex flex-col items-center gap-1.5">
+      <div className="w-full h-2 rounded-full bg-black/50 border border-trim/50 overflow-hidden" role="progressbar" aria-label="Breather">
+        <motion.div key={hold.until} className="h-full bg-gradient-to-r from-[#C9922F] to-gold origin-left" initial={{ scaleX: 1 }} animate={{ scaleX: 0 }} transition={{ duration: Math.max(0, hold.until - Date.now()) / 1000, ease: 'linear' }} />
+      </div>
+      {need ? <span className="label">{hold.done.length} of {need} ready to carry on</span> : null}
+    </div>
+  );
+}
+
 /** Seconds left until a server deadline, ticking locally. */
 export function useCountdown(until: number | null | undefined) {
   const [now, setNow] = useState(Date.now());

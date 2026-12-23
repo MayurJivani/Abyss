@@ -609,6 +609,60 @@ describe('characters', () => {
   });
 });
 
+describe('breathers', () => {
+  it('pause the table after a step, longer for big moments, never inside a timed phase', () => {
+    const { room, g } = ready(6);
+    const at = () => ({ log: g.log.length, phase: g.phase });
+    let before = at();
+    const [lt, nav] = E.eligible(g, 'lieutenant');
+    E.appoint(room, g.captain, lt, nav, rng);
+    E.breathe(room, before, 6000, NOW);
+    expect(g.hold).toEqual({ until: NOW + 6000, done: [] });
+    expect(E.held(g, NOW + 5999)).toBe(true);
+    expect(E.view(room, null).game!.awaiting).toEqual([]);
+    expect(E.tick(room, NOW + 5999, rng)).toBe(false);
+    expect(E.tick(room, NOW + 6000, rng)).toBe(true);
+    expect(g.hold).toBeNull();
+    // the mutiny reveal is already timed: no breather stacks on it
+    const voters = E.voters(g);
+    for (const id of voters.slice(0, -1)) E.commit(room, id, 0, NOW);
+    before = at();
+    E.commit(room, voters.at(-1)!, 0, NOW);
+    E.breathe(room, before, 6000, NOW);
+    expect(g.hold ?? null).toBeNull();
+    E.tick(room, NOW + E.MUTINY_REVEAL_MS, rng);
+    // a lone vote that changes nothing visible gets no breather
+    expect(g.phase).toBe('navigate');
+    before = at();
+    E.keepCard(room, g.captain, g.nav!.hands[g.captain][0].id, rng);
+    E.breathe(room, before, 6000, NOW);
+    expect(g.hold ?? null).toBeNull();
+    E.keepCard(room, g.lieutenant!, g.nav!.hands[g.lieutenant!][0].id, rng);
+    before = at();
+    E.steer(room, g.navigator!, g.nav!.logbook[0].id);
+    E.breathe(room, before, 6000, NOW);
+    expect(g.hold!.until).toBe(NOW + 6000);
+    g.hold = null;
+    before = at();
+    E.reveal(room, g.captain, rng, NOW);
+    E.breathe(room, before, 6000, NOW);
+    expect(g.hold!.until).toBe(NOW + 9000); // the ship sailed
+  });
+
+  it('half the living crew tapping Continue ends it, only with the house rule on', () => {
+    const { room, g } = ready(6);
+    g.hold = { until: NOW + 6000, done: [] };
+    expect(() => E.carryOn(room, g.order[0])).toThrow(/course/);
+    room.settings.quickContinue = true;
+    g.ps[g.order[5]].alive = false;
+    expect(() => E.carryOn(room, g.order[5])).toThrow(/drowned/);
+    E.carryOn(room, g.order[0]); E.carryOn(room, g.order[0]); E.carryOn(room, g.order[1]);
+    expect(g.hold!.done).toEqual([g.order[0], g.order[1]]);
+    E.carryOn(room, g.order[2]); // 3 of 5 alive
+    expect(g.hold).toBeNull();
+  });
+});
+
 describe('full voyages', () => {
   it('plays to a finish at every crew size on both charts, with all three factions winning', () => {
     const wins: Record<string, number> = { sailor: 0, pirate: 0, cult: 0 };

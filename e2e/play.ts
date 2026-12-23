@@ -48,6 +48,10 @@ for (let i = 1; i < N; i++) {
   await phones[i].getByRole('button', { name: 'Mark me ready' }).click();
 }
 if (MAP === 'long') await host.getByRole('button', { name: /Long Journey/ }).click();
+// a controlled toggle: it flips once the server confirms
+const quick = host.getByLabel(/tap Continue to skip a pause/);
+await quick.click();
+while (!(await quick.isChecked())) await host.waitForTimeout(100);
 await tv.waitForTimeout(600);
 await snap(tv, 'tv-lobby'); await snap(host, 'phone-host-lobby'); await snap(phones[1], 'phone-guest-lobby');
 await host.getByRole('button', { name: 'Raise anchor' }).click();
@@ -70,6 +74,8 @@ async function move(p: Page, i: number): Promise<string | null> {
   const btn = (name: string | RegExp) => p.getByRole('button', { name, exact: typeof name === 'string' });
   const on = async (name: string | RegExp) => { const b = btn(name).first(); return (await b.count()) && await b.isVisible() && await b.isEnabled() ? b : null; };
   await p.getByRole('button', { name: 'Orders' }).click().catch(() => {});
+  const cont = await on('Continue');
+  if (cont) { await cont.click(); return 'continue'; }
   const play = await on(/^Play the /);
   if (play && Math.random() < 0.3) {
     await play.click();

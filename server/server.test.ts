@@ -9,6 +9,7 @@ process.env.PORT = '4599';
 process.env.ABYSS_DATA = mkdtempSync(join(tmpdir(), 'abyss-'));
 process.env.LOBBY_GRACE_MS = '200';
 process.env.HOST_GRACE_MS = '200';
+process.env.BREATHE_MS = '0';
 const URL = 'http://localhost:4599';
 
 let srv: typeof import('./index');

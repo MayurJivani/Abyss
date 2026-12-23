@@ -15,6 +15,7 @@ const FILE = join(DATA, 'rooms.json');
 const PORT = Number(process.env.PORT ?? 4511);
 const LOBBY_GRACE_MS = Number(process.env.LOBBY_GRACE_MS ?? 30_000);
 const HOST_GRACE_MS = Number(process.env.HOST_GRACE_MS ?? 45_000);
+const BREATHE_MS = Number(process.env.BREATHE_MS ?? 6_000);
 const ROOM_TTL_MS = 12 * 3600_000;
 // Secrets come from a CSPRNG so nobody can predict a deal from earlier ones.
 const rng: E.Rng = () => randomInt(0, 2 ** 48 - 1) / (2 ** 48 - 1);
@@ -153,9 +154,13 @@ io.on('connection', socket => {
   socket.on('act', handle(({ type, seq, ...a }) => {
     const room = current();
     const pid = seat(socket).pid ?? (() => { throw new E.RuleError('The chart table is read-only.'); })();
+    // Continue is idempotent, so crewmates tapping together must not trip the stale-order check
+    if (type === 'continue') { E.carryOn(room, pid); broadcast(room); return {}; }
     // a stale or replayed order was meant for a table that has since moved on
     if (seq !== undefined && seq !== room.seq) throw new E.RuleError('The deck moved before your order arrived. Look again.');
     const now = Date.now();
+    if (E.held(room.game, now) && type !== 'leave') throw new E.RuleError('Hold fast: the crew is still taking that in.');
+    const before = { log: room.game?.log.length ?? 0, phase: room.game?.phase ?? 'lobby' as E.Phase };
     switch (type) {
       case 'ready': E.setReady(room, pid, a.ready); break;
       case 'avatar': E.setAvatar(room, pid, a.avatar); break;
@@ -182,6 +187,7 @@ io.on('connection', socket => {
         E.drop(room, pid); socket.leave(room.code); Object.assign(socket.data, { room: '', pid: null }); break;
       default: throw new E.RuleError('Unknown order.');
     }
+    E.breathe(room, before, BREATHE_MS, now);
     broadcast(room);
     return {};
   }));
