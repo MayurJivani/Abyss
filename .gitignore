@@ -2,6 +2,7 @@ node_modules
 /dist
 /data
 e2e/shots
+e2e/scene-shots
 core.*
 
 # Claude Code and local tooling
