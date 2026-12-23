@@ -279,10 +279,10 @@ function Phase({ v, g, s, o }: { v: View; g: G; s: S; o: O }) {
   switch (v.phase) {
     case 'appoint': return cap ? <Appoint v={v} s={s} o={o} /> : <Wait title={`${n(g.captain)} is choosing officers`} text="Argue for the crew you trust." />;
     case 'loyalty': return cap ? <Wait title="They are deciding your fate" text="The Captain never votes on their own mutiny." /> : <Guns v={v} g={g} s={s} o={o} />;
-    case 'mutiny': return <Wait title={g.mutiny?.result?.success ? 'Mutiny!' : 'The crew holds'} text={`${g.mutiny?.result?.total} guns of ${g.threshold}. Watch the TV. ${secs ?? ''}s`} />;
+    case 'mutiny': return <Wait title={g.mutiny?.result?.success ? 'Mutiny!' : 'The crew holds'} text={`${g.mutiny?.result?.total} guns of ${g.threshold}. Watch the TV.${secs ? ` ${secs}s` : ''}`} />;
     case 'tiebreak': return g.tie!.chooser === me ? (
-      <Pick title="A tie for command" text="Drop one of the tied mutineers from the running." ids={g.tie!.tied} v={v} onPick={id => o.send('tie', { target: id })} busy={o.busy} />
-    ) : <Wait title="A tie for command" text={`${n(g.tie!.chooser)} drops one of ${g.tie!.tied.map(n).join(', ')}.`} />;
+      <Pick title="A tie for command" text="These mutineers tied for most guns. Strike one out; the last one standing takes command." ids={g.tie!.tied} v={v} onPick={id => o.send('tie', { target: id })} busy={o.busy} />
+    ) : <Wait title="A tie for command" text={`${g.tie!.tied.map(n).join(', ')} tied for most guns. ${n(g.tie!.chooser)} strikes one out.`} />;
     case 'navigate': return s.hand ? <Hand v={v} g={g} s={s} o={o} /> : <Silence v={v} g={g} filed={s.filed} />;
     case 'logbook': return s.logbook ? <Steer s={s} o={o} /> : <Wait title={`${n(g.navigator)} holds the logbook`} text="No words, no signals until the course is revealed." />;
     case 'emergency': return cap ? <Pick title="Man overboard" text="Press a sailor into service as emergency Navigator. Off-duty sailors may serve." ids={s.emergency} v={v} onPick={id => o.send('emergency', { target: id })} busy={o.busy} />
@@ -390,7 +390,7 @@ function Steer({ s, o }: { s: S; o: O }) {
   return (
     <div className="flex flex-col gap-4">
       <h2 className="display text-3xl">Navigator: set the course</h2>
-      <p className="text-mute">Sink one card. The other sails the ship. You cannot tell who filed which.</p>
+      <p className="text-mute">Tap a card to sink it. The other sails the ship. You cannot tell who filed which.</p>
       <Logbook slots={s.logbook!.map(c => ({ card: c, selected: sink === c.id, onClick: () => { setSink(c.id); sfx.card(); }, caption: sink === null ? undefined : sink === c.id ? 'sink' : 'sail' }))} />
       <button className="btn stamp" disabled={sink === null || o.busy} onClick={() => o.send('steer', { discard: sink })}>Sink it and return the logbook</button>
       {!jump ? <button className="btn !border-blood !text-blood" onClick={() => setJump(true)}>Refuse command…</button> : (
@@ -432,7 +432,7 @@ function Rite({ v, s, o, ritual, secs }: { v: View; s: S; o: O; ritual: 'convers
   const [gifts, setGifts] = useState<Record<string, number>>({});
   const leading = s.role === 'leader' && v.players.find(p => p.id === v.me)?.alive;
   const total = Object.values(gifts).reduce((a, b) => a + b, 0);
-  const head = <div className="flex flex-col items-center text-center gap-2"><RitualArt ritual={ritual} className="w-24 cultink" decorative /><h2 className="display text-3xl">{RITUAL[ritual].name}</h2><p className="text-mute">{RITUAL[ritual].text}</p><p className="display text-2xl tnum">{secs ?? 0}s</p></div>;
+  const head = <div className="flex flex-col items-center text-center gap-2"><RitualArt ritual={ritual} className="w-24 cultink" decorative /><h2 className="display text-3xl">{RITUAL[ritual].name}</h2><p className="text-mute">{RITUAL[ritual].text}</p>{!!secs && <p className="display text-2xl tnum">{secs}s</p>}</div>;
   if (!leading) return <div className="flex flex-col gap-4">{head}<p className="text-center">Keep your phone low and your face still. The Cult works in silence.</p></div>;
   if (ritual === 'conversion') return (
     <div className="flex flex-col gap-4">{head}
@@ -486,7 +486,7 @@ function Drowned({ meP, s, v }: { meP: View['players'][number]; s: S; v: View })
       <span className="hand text-2xl text-blood leading-none">{v.game?.round ? `entry for watch ${v.game.round}` : 'final entry'}</span>
       <h2 className="display text-3xl">{meP.fate === 'fed' ? 'You were fed to the Kraken' : 'You went over the rail'}</h2>
       <p className="display text-2xl line-through decoration-blood decoration-[3px]">{meP.name}</p>
-      <p className="text-mute">You may not speak or reveal your faction. If {FACTION[roleFaction(s.role)].name.toLowerCase()} win, so do you.</p>
+      <p className="text-mute">You may not speak or reveal your faction. If your faction wins, so do you.</p>
     </div>
   );
 }
@@ -501,7 +501,7 @@ function Over({ v, g, s }: { v: View; g: G; s: S }) {
       <span className="hand text-2xl text-brown leading-none">the final voyage</span>
       <motion.h2 initial={{ scale: 2, rotate: -14, opacity: 0 }} animate={{ scale: 1, rotate: -4, opacity: 1 }} transition={{ type: 'spring', damping: 11, delay: .3 }}
         className={`display text-5xl border-[5px] rounded-md px-5 pb-1 ${won ? 'text-[#1E8E3E] border-[#1E8E3E]' : 'text-blood border-blood'}`}>{won ? 'Victory' : 'Defeat'}</motion.h2>
-      <p className="text-lg">{FACTION[g.result!.winner].name} win. {g.result!.reason}</p>
+      <p className="text-lg">{FACTION[g.result!.winner].name} {g.result!.winner === 'cult' ? 'wins' : 'win'}. {g.result!.reason}</p>
       <p className="text-mute">You were {s.role === 'leader' ? 'the Cult Leader' : `a ${ROLE_NAME[s.role]}`}{s.startRole !== s.role ? `, once a ${ROLE_NAME[s.startRole]}` : ''}. Every allegiance is on the TV.</p>
       {v.host === v.me && <button className="btn stamp w-full" disabled={o.busy} onClick={() => o.send('rematch')}>Rematch: back to port</button>}
     </div>

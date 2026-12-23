@@ -204,7 +204,7 @@ function Now({ v, g }: { v: View; g: G }) {
             <span key={p.id} className={`px-2.5 py-1 rounded-sm text-base ${g.mutiny?.voted.includes(p.id) ? 'bg-ink text-parch' : 'border border-dashed border-brown/60 text-[#7A4E2E]'}`}>{p.name}{g.mutiny?.voted.includes(p.id) ? ' · sealed' : ''}</span>
           ))}</div>
         </div>);
-      case 'mutiny': case 'tiebreak': return <Step title={g.tie ? 'A tie for command' : 'The fists open'} text={g.tie ? `${n(g.tie.chooser)} must drop one of: ${g.tie.tied.map(n).join(', ')}.` : `${g.mutiny?.result?.total} guns of ${g.threshold}. ${secs !== null ? `${secs}s` : ''}`} />;
+      case 'mutiny': case 'tiebreak': return <Step title={g.tie ? 'A tie for command' : 'The fists open'} text={g.tie ? `${g.tie.tied.map(n).join(', ')} tied for most guns. ${n(g.tie.chooser)} strikes one out; the last one standing takes command.` : `${g.mutiny?.result?.total} guns of ${g.threshold}. ${secs !== null ? `${secs}s` : ''}`} />;
       case 'navigate': case 'logbook': case 'reveal': return (
         <div className="flex flex-col gap-3">
           <Step title={g.nav?.emergency ? 'Emergency navigation' : 'Navigation'} text={v.phase === 'navigate' ? 'Captain and Lieutenant each sink one card and file one. Officers: no words, no signals.' : v.phase === 'logbook' ? `${n(g.navigator)} holds the logbook. Steer, or leap overboard.` : `${n(g.captain)}, open the logbook.`} />
@@ -219,7 +219,7 @@ function Now({ v, g }: { v: View; g: G }) {
         if (p.k === 'ritual') return (
           <div className="flex flex-col items-center gap-2 text-center">
             <RitualArt ritual={p.ritual!} className="w-24 text-[#8E2BD0]" decorative />
-            <Step title={RITUAL[p.ritual!].name} text={`${RITUAL[p.ritual!].text} Everyone, look at your phone. ${secs ?? ''}s`} />
+            <Step title={RITUAL[p.ritual!].name} text={`${RITUAL[p.ritual!].text} Everyone, look at your phone.${secs ? ` ${secs}s` : ''}`} />
           </div>);
         if (p.k === 'mermaid-look' || p.k === 'telescope-look') return <Step title={p.k === 'mermaid-look' ? 'The Mermaid sings' : 'Through the Telescope'} text={`${n(p.by)} is looking. They may tell you what they saw. They may lie.`} />;
         if (p.k === 'mermaid' || p.k === 'telescope') return <Step title={CARD_NAME[p.k]} text={`${n(p.by)} chooses who will look.`} />;
@@ -357,7 +357,7 @@ function Reckoning({ v, g, lastColor }: { v: View; g: G; lastColor?: 'red' | 'bl
           <span className="w-32 h-32 rounded-full grid place-items-center shrink-0" style={{ background: FACTION[win].color, color: '#F1E9D7', boxShadow: 'inset 0 -4px 8px rgb(0 0 0 / .4), 0 6px 14px rgb(0 0 0 / .5)' }}><FactionSigil faction={win} className="w-24" /></span>
           <div>
             <span className="hand text-3xl text-gold">the final voyage</span>
-            <h1 className="display text-7xl leading-none" style={{ color: FACTION[win].ink }}>{FACTION[win].name} win</h1>
+            <h1 className="display text-7xl leading-none" style={{ color: FACTION[win].ink }}>{FACTION[win].name} {win === 'cult' ? 'wins' : 'win'}</h1>
             <p className="text-2xl text-[#D5E3E6] mt-2">{g.result!.reason}</p>
           </div>
         </motion.div>

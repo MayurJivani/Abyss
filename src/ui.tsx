@@ -20,7 +20,7 @@ export const FactionTag = ({ f, label, className = '' }: { f: Faction; label?: s
 
 /** A navigation card. Direction is written and drawn, not just coloured. */
 export function Card({ card, hidden, small, selected, onClick, label }: { card?: NavCard | null; hidden?: boolean; small?: boolean; selected?: boolean; onClick?: () => void; label?: string }) {
-  const w = small ? 'w-16 h-24' : 'w-[42vw] max-w-40 aspect-[2/3]';
+  const w = small ? 'w-16 h-24' : 'w-[30vw] max-w-40 aspect-[2/3]';
   const body = !card || hidden ? (
     <div className={`${w} rounded-md border-2 border-[#5D4329] grid place-items-center shadow-lg medal-wood`} style={{ borderRadius: 6 }} aria-label={label ?? 'Face-down card'}>
       <div className="w-[74%] h-[82%] rounded border border-[#C9A36B]/50 grid place-items-center text-[#C9A36B]"><FactionSigil faction="cult" className="w-1/2 opacity-50" decorative /></div>

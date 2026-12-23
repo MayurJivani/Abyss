@@ -20,11 +20,11 @@ const errors: string[] = [];
 const watch = (p: Page, who: string) => { p.on('pageerror', e => errors.push(`${who}: ${e.message}`)); p.on('console', m => m.type() === 'error' && errors.push(`${who}: ${m.text()}`)); };
 
 let shot = 0;
-const snap = async (p: Page, name: string) => p.screenshot({ path: join(SHOTS, `${String(++shot).padStart(3, '0')}-${name}.png`) });
+const snap = async (p: Page, name: string) => p.screenshot({ path: join(SHOTS, `${String(++shot).padStart(3, '0')}-${name.replace(/\W+/g, '-')}.jpg`), quality: 60 });
 
 const phoneCtx = () => browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 const phones: Page[] = [];
-for (let i = 0; i < N; i++) { const p = await (await phoneCtx()).newPage(); watch(p, `phone${i}`); phones.push(p); }
+for (let i = 0; i < N; i++) { const p = await (await phoneCtx()).newPage(); p.setDefaultTimeout(5000); watch(p, `phone${i}`); phones.push(p); }
 const tvCtx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
 
 // host creates the ship
@@ -70,6 +70,17 @@ async function move(p: Page, i: number): Promise<string | null> {
   const btn = (name: string | RegExp) => p.getByRole('button', { name, exact: typeof name === 'string' });
   const on = async (name: string | RegExp) => { const b = btn(name).first(); return (await b.count()) && await b.isVisible() && await b.isEnabled() ? b : null; };
   await p.getByRole('button', { name: 'Orders' }).click().catch(() => {});
+  const play = await on(/^Play the /);
+  if (play && Math.random() < 0.3) {
+    await play.click();
+    const card = p.locator('section', { has: btn('Not yet') });
+    const picks = card.locator('.flex-wrap button');
+    if (await picks.count()) await picks.first().click();
+    await snap(p, `phone${i}-ability-open`);
+    const use = card.getByRole('button', { name: /Reveal & use|Replace the/ }).first();
+    if (await use.isEnabled()) { await use.click(); await p.waitForTimeout(200); await snap(p, `phone${i}-ability-used`); return 'ability'; }
+    await btn('Not yet').click();
+  }
   if (await p.getByText('Appoint your officers').count()) {
     const lt = p.getByRole('button', { name: 'Lieut.' }), nav = p.getByRole('button', { name: 'Nav.' });
     const n = await lt.count();
@@ -88,6 +99,7 @@ async function move(p: Page, i: number): Promise<string | null> {
     await btn('Sink it, file the other').click(); return 'keep';
   }
   if (await p.getByText('Navigator: set the course').count()) {
+    if (Math.random() < 0.12) { await btn('Refuse command…').click(); await snap(p, `phone${i}-refuse`); await btn('Leap').click(); return 'leap'; }
     await p.getByRole('button', { name: /West|East|North/ }).nth(Math.random() < .5 ? 0 : 1).click();
     await btn('Sink it and return the logbook').click(); return 'steer';
   }
@@ -109,7 +121,8 @@ for (let turn = 0; turn < 400; turn++) {
   if (await tv.getByText(/win$/).count()) break;
   let acted = false;
   for (const [i, p] of phones.entries()) {
-    const did = await move(p, i).catch(e => { errors.push(`move ${i}: ${(e as Error).message.split('\n')[0]}`); return null; });
+    // a timed phase can end mid-click and unmount the button: that is not a UI bug
+    const did = await move(p, i).catch(e => { const m = (e as Error).message; if (!m.includes('detached from the DOM')) errors.push(`move ${i}: ${m.split('\n')[0]}`); return null; });
     if (!did) continue;
     acted = true;
     const key = did === 'guns' ? 'guns' : did;
@@ -117,7 +130,12 @@ for (let turn = 0; turn < 400; turn++) {
     await p.waitForTimeout(150);
   }
   const phase = await tv.locator('[aria-live="polite"] h3').first().textContent().catch(() => '');
-  if (phase && !seen.has(`tv:${phase}`) && /Mutiny|Loyal|Navigation|Cult|Cabin|Flog|Feed|Tongue|Mermaid|Telescope|overboard|tie/i.test(phase)) { seen.add(`tv:${phase}`); await snap(tv, `tv-${phase.replace(/\W+/g, '-')}`); }
+  if (phase && !seen.has(`tv:${phase}`)) { seen.add(`tv:${phase}`); await snap(tv, `tv-${phase}`); }
+  // every screen a sailor can be shown, once each: the waiting ones must read clearly too
+  for (const [i, p] of phones.entries()) {
+    const h = (await p.locator('main h2').first().textContent({ timeout: 300 }).catch(() => ''))?.replace(new RegExp(names.join('|'), 'g'), 'X');
+    if (h && !seen.has(`ph:${h}`)) { seen.add(`ph:${h}`); await snap(p, `phone${i}-${h}`); }
+  }
   if (!acted) { if (++idle > 60) { errors.push('stuck'); break; } await tv.waitForTimeout(500); } else idle = 0;
 }
 await tv.waitForTimeout(2500);
