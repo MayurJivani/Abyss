@@ -6,7 +6,7 @@ import { mkdirSync, readdirSync, existsSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const N = Number(process.argv[2] ?? 6), MAP = process.argv[3] ?? 'quick', PORT = 4598;
+const N = Number(process.argv[2] ?? 6), MAP = process.argv[3] ?? 'quick', PORT = Number(process.env.E2E_PORT ?? 4598);
 const SHOTS = join(import.meta.dirname, 'shots');
 rmSync(SHOTS, { recursive: true, force: true }); mkdirSync(SHOTS, { recursive: true });
 
@@ -83,7 +83,7 @@ async function move(p: Page, i: number): Promise<string | null> {
     const picks = card.locator('.flex-wrap button');
     if (await picks.count()) await picks.first().click();
     await snap(p, `phone${i}-ability-open`);
-    const use = card.getByRole('button', { name: /Reveal & use|Replace the/ }).first();
+    const use = card.getByRole('button', { name: /Reveal to all & use|Replace the/ }).first();
     if (await use.isEnabled()) { await use.click(); await p.waitForTimeout(200); await snap(p, `phone${i}-ability-used`); return 'ability'; }
     await btn('Not yet').click();
   }
@@ -148,9 +148,13 @@ await tv.waitForTimeout(2500);
 await snap(tv, 'tv-end');
 for (const [i, p] of phones.slice(0, 2).entries()) await snap(p, `phone${i}-end`);
 await phones[1].getByRole('button', { name: 'Secrets' }).click().catch(() => {});
+await phones[1].waitForTimeout(600); // tabs cross-fade
 await snap(phones[1], 'phone1-secrets');
 await phones[1].getByRole('button', { name: 'Chart' }).click().catch(() => {});
+await phones[1].waitForTimeout(600);
 await snap(phones[1], 'phone1-chart');
+await tv.waitForTimeout(20_000);
+await snap(tv, 'tv-end-scrolled');
 await phones[1].getByRole('button', { name: 'Rules' }).click().catch(() => {});
 await phones[1].waitForTimeout(600);
 await snap(phones[1], 'phone1-rules');

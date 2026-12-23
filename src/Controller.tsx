@@ -65,6 +65,10 @@ function useOrder() {
 }
 
 type Tab = 'orders' | 'secrets' | 'chart' | 'rules';
+// the confirm button of a long list stays above the fixed tab bar
+const dock = 'sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[5] shadow-[0_6px_18px_rgb(0_0_0/.6)]';
+// a panel that opens below the fold scrolls up clear of the tab bar
+const intoView = (el: HTMLElement | null) => { el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
 
 function Deck({ v, online }: { v: View; online: boolean }) {
   const [tab, setTab] = useState<Tab>('orders');
@@ -72,6 +76,7 @@ function Deck({ v, online }: { v: View; online: boolean }) {
   const me = v.players.find(p => p.id === v.me);
   const g = v.game, s = v.secret;
   useBuzz(v);
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [v.phase]);
   if (!me) return <Shell><p className="p-6">You are no longer aboard.</p><button className="btn m-6" onClick={() => go('/')}>Back</button></Shell>;
   return (
     <Shell>
@@ -329,7 +334,7 @@ function Pick({ title, text, ids, v, onPick, busy, confirm }: { title: string; t
             {sel === id && <motion.span initial={{ scale: 2, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}><Seal className="w-9" decorative /></motion.span>}
           </button></li>); })}
       </ul>
-      <button className="btn stamp" disabled={!sel || busy} onClick={() => sel && onPick(sel)}>{confirm ?? 'Confirm'}{sel ? `: ${nameOf(v, sel)}` : ''}</button>
+      <button className={`btn stamp ${dock}`} disabled={!sel || busy} onClick={() => sel && onPick(sel)}>{confirm ?? 'Confirm'}{sel ? `: ${nameOf(v, sel)}` : ''}</button>
     </div>
   );
 }
@@ -354,7 +359,7 @@ function Appoint({ v, s, o }: { v: View; s: S; o: O }) {
           </li>
         ))}
       </ul>
-      <button className="btn stamp" disabled={o.busy || !nav || (!solo && !lt)} onClick={() => o.send('appoint', { lieutenant: lt, navigator: nav })}>Announce the team</button>
+      <button className={`btn stamp ${dock}`} disabled={o.busy || !nav || (!solo && !lt)} onClick={() => o.send('appoint', { lieutenant: lt, navigator: nav })}>Announce the team</button>
     </div>
   );
 }
@@ -408,7 +413,7 @@ function Steer({ s, o }: { s: S; o: O }) {
       <Logbook slots={s.logbook!.map(c => ({ card: c, selected: sink === c.id, onClick: () => { setSink(c.id); sfx.card(); }, caption: sink === null ? undefined : sink === c.id ? 'sink' : 'sail' }))} />
       <button className="btn stamp" disabled={sink === null || o.busy} onClick={() => o.send('steer', { discard: sink })}>Sink it and return the logbook</button>
       {!jump ? <button className="btn !border-[#E2655A] !text-[#FF9A8C]" onClick={() => setJump(true)}>Refuse command…</button> : (
-        <div className="plate !border-[#E2655A] p-4 flex flex-col gap-3">
+        <div ref={intoView} className="plate !border-[#E2655A] p-4 flex flex-col gap-3 scroll-mb-24">
           <p>Leap overboard: both cards sink, you are out of the game, and you may not speak or reveal anything. You still win if your faction wins.{s.role === 'leader' ? ' The Cult does not win by your leap.' : ''}</p>
           <div className="grid grid-cols-2 gap-2"><button className="btn" onClick={() => setJump(false)}>Stay aboard</button><button className="btn btn-blood" disabled={o.busy} onClick={() => o.send('jump')}>Leap</button></div>
         </div>
@@ -461,7 +466,7 @@ function Rite({ v, s, o, ritual, secs }: { v: View; s: S; o: O; ritual: 'convers
           <span className="display text-xl w-6 text-center tnum">{gifts[p.id] ?? 0}</span>
           <button className="btn min-h-10 w-10 px-0" disabled={total >= 3} onClick={() => setGifts(g => ({ ...g, [p.id]: (g[p.id] ?? 0) + 1 }))}>+</button></li>
       ))}</ul>
-      <button className="btn btn-gold" disabled={o.busy || !total} onClick={() => o.send('ritual', { choice: Object.fromEntries(Object.entries(gifts).filter(([, n]) => n > 0)) })}>Hide {total} gun{total === 1 ? '' : 's'}</button>
+      <button className={`btn btn-gold ${dock}`} disabled={o.busy || !total} onClick={() => o.send('ritual', { choice: Object.fromEntries(Object.entries(gifts).filter(([, n]) => n > 0)) })}>Hide {total} gun{total === 1 ? '' : 's'}</button>
       {s.choice ? <p className="text-center cultink">Your gifts are set. They arrive when the ritual ends.</p> : null}
     </div>);
   return <div className="flex flex-col gap-4">{head}<p className="text-center cultink">When the ritual ends, the faces of this navigation team will be shown to you in your secrets.</p></div>;
@@ -478,13 +483,14 @@ function Ability({ v, s }: { v: View; s: S }) {
   return (
     <section className="panel p-3">
       {!open ? <button className="w-full flex items-center gap-3 text-left" onClick={() => setOpen(true)}><CharacterArt id={def.id} className="w-12 text-gold" decorative /><span className="flex-1"><span className="display text-xl block">Play the {def.name}</span><span className="text-sm text-mute">Reveals your character to everyone.</span></span><span className="key text-gold text-base">Tap</span></button> : (
-        <div className="flex flex-col gap-3">
+        <div ref={intoView} className="flex flex-col gap-3 scroll-mb-24">
           <CharacterCard id={def.id} />
           {def.target !== 'none' && <div className="flex flex-wrap gap-2">{targets.map(p => <button key={p.id} className={`btn min-h-10 text-base ${t === p.id ? 'btn-solid' : ''}`} onClick={() => setT(p.id)}>{p.name}</button>)}</div>}
+          <p className="text-sm text-mute">Everyone will see that you are the {def.name}. What you learn stays on your Secrets tab.{def.reusable ? '' : ' One use only.'}</p>
           <div className="grid grid-cols-2 gap-2">
             <button className="btn" onClick={() => setOpen(false)}>Not yet</button>
             {def.choices ? def.choices.map(c => <button key={c.id} className="btn btn-gold col-span-2" disabled={o.busy} onClick={async () => { if (await o.send('ability', { choice: c.id })) setOpen(false); }}>{c.label}</button>)
-              : <button className="btn btn-gold" disabled={o.busy || (def.target !== 'none' && !t)} onClick={async () => { if (await o.send('ability', { target: t })) setOpen(false); }}>Reveal &amp; use</button>}
+              : <button className="btn btn-gold" disabled={o.busy || (def.target !== 'none' && !t)} onClick={async () => { if (await o.send('ability', { target: t })) setOpen(false); }}>Reveal to all &amp; use</button>}
           </div>
           {o.err && <p role="alert" className="warn">{o.err}</p>}
         </div>

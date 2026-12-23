@@ -166,7 +166,7 @@ function Crew({ v, g }: { v: View; g: G }) {
             <motion.li key={p.id} layout className="relative">
               {k && <span className={`tag absolute -right-1 -top-2.5 z-10 !text-[11px] ${k === 'captain' ? 'bg-gold text-outline' : 'bg-[#1E4A56] text-bone'}`}>{POST_MARK[k]}</span>}
               <Dossier p={p} i={i} size="sm" highlight={k === 'captain'} notes={
-                <span className="flex flex-wrap gap-x-2 gap-y-0 items-center text-[13px] leading-snug">
+                <span className="flex flex-wrap gap-x-2 gap-y-0 items-center text-[15px] leading-snug">
                   {!p.alive && <span className="warn">{p.fate === 'fed' ? 'fed to the Kraken' : 'over the rail'}</span>}
                   {p.alive && <Guns n={p.guns} />}
                   {p.offDuty && <span className="italic">off duty</span>}
@@ -175,8 +175,9 @@ function Crew({ v, g }: { v: View; g: G }) {
                   {p.searched && !p.notA && <span>searched</span>}
                   {p.character && <span className="font-bold">{CHARACTER[p.character]?.name}</span>}
                   {p.resume.length > 0 && (
-                    <span className="flex gap-0.5 basis-full" aria-label={`Résumé: ${p.resume.map(c => DIR[c.color]).join(', ')}`}>
-                      {p.resume.map((c, i) => <span key={i} className="w-3.5 h-5 rounded-[2px] text-[8px] grid place-items-center font-bold" style={{ background: CARD_COLOR[c.color], color: CARD_INK[c.color] }}>{DIR[c.color][0]}</span>)}
+                    <span className="flex gap-1 basis-full items-center" aria-label={`Sailed as Captain: ${p.resume.map(c => DIR[c.color]).join(', ')}`}>
+                      <span className="text-[13px] text-mute mr-0.5">as Captain</span>
+                      {p.resume.map((c, i) => <span key={i} className="w-5 h-6 rounded-[2px] text-[13px] grid place-items-center font-bold" style={{ background: CARD_COLOR[c.color], color: CARD_INK[c.color] }}>{DIR[c.color][0]}</span>)}
                     </span>
                   )}
                 </span>
@@ -263,14 +264,17 @@ function Log({ v, g }: { v: View; g: G }) {
 
 /** Cinematic moments that take over the chart for a few seconds. */
 function Overlays({ v, g }: { v: View; g: G }) {
-  const last = g.log.at(-1);
+  // keyed on the newest banner-worthy entry, so later plain log lines cannot cancel its hide timer
+  const at = g.log.reduce((a, e, i) => ['sail', 'feed', 'jump', 'ritual', 'drunk'].includes(e.k) || (e.k === 'captain' && e.why === 'mutiny') ? i : a, -1);
+  const first = useRef(at);
   const [shown, setShown] = useState<Event | null>(null);
   useEffect(() => {
-    if (!last || !['sail', 'feed', 'jump', 'ritual', 'drunk'].includes(last.k)) return;
-    setShown(last);
-    const t = setTimeout(() => setShown(null), last.k === 'sail' ? 3200 : 4200);
+    if (at < 0 || at === first.current) return;
+    const e = g.log[at];
+    setShown(e);
+    const t = setTimeout(() => setShown(null), e.k === 'sail' ? 3200 : 4200);
     return () => clearTimeout(t);
-  }, [g.log.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   const m = g.mutiny;
   const mutiny = (v.phase === 'mutiny' || v.phase === 'tiebreak') && m?.result;
   const deep = shown && (shown.k === 'feed' || shown.k === 'jump' || shown.k === 'ritual');
@@ -318,8 +322,8 @@ function Overlays({ v, g }: { v: View; g: G }) {
             {shown.k === 'ritual' && <RitualArt ritual={shown.ritual ?? 'conversion'} className="w-28 cultink" decorative />}
             {lost && <span className="relative"><Token p={lost} className="w-24 h-24" /><svg viewBox="0 0 40 40" className="absolute -inset-2 text-blood" aria-hidden><motion.path d="M6 8L34 33M33 7L7 34" stroke="currentColor" strokeWidth={4} strokeLinecap="round" fill="none" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: .5, duration: .6 }} /></svg></span>}
             <div>
-              <p className="label !text-gold">{shown.k === 'sail' ? 'the course is set' : shown.k === 'drunk' ? 'a change at the helm' : 'something lurks below'}</p>
-              <p className="display text-5xl mt-1">{shown.k === 'sail' ? `Course: ${DIR[shown.card.color]}` : shown.k === 'feed' ? 'Fed to the deep' : shown.k === 'jump' ? 'Over the rail' : shown.k === 'drunk' ? 'Drunk at the helm' : 'Cult Uprising'}</p>
+              <p className="label !text-gold">{shown.k === 'sail' ? 'the course is set' : shown.k === 'drunk' || shown.k === 'captain' ? 'a change at the helm' : 'something lurks below'}</p>
+              <p className="display text-5xl mt-1">{shown.k === 'sail' ? `Course: ${DIR[shown.card.color]}` : shown.k === 'feed' ? 'Fed to the deep' : shown.k === 'jump' ? 'Over the rail' : shown.k === 'drunk' ? 'Drunk at the helm' : shown.k === 'captain' ? 'A new Captain' : 'Cult Uprising'}</p>
               <p className="text-xl text-mute mt-1">{narrate(v, shown)}</p>
             </div>
           </div>
@@ -357,6 +361,18 @@ function useCues(v: View, g: G) {
 function Reckoning({ v, g, lastColor }: { v: View; g: G; lastColor?: 'red' | 'blue' | 'yellow' }) {
   const r = g.reveal!, win = g.result!.winner as Faction;
   const sails = g.log.filter(e => e.k === 'sail' || e.k === 'mutiny' || e.k === 'feed' || e.k === 'jump' || e.k === 'ritual' || e.k === 'captain' || e.k === 'end');
+  // a TV has no scroll wheel: roll the report like credits, pausing at the top and bottom
+  const report = useRef<HTMLElement>(null);
+  useEffect(() => {
+    let wait = 160;
+    const t = setInterval(() => {
+      const el = report.current;
+      if (!el || wait-- > 0) return;
+      if (el.scrollTop + el.clientHeight >= el.scrollHeight - 1) { wait = 200; setTimeout(() => el.scrollTo({ top: 0, behavior: 'smooth' }), 8000); return; }
+      el.scrollTop += 1;
+    }, 50);
+    return () => clearInterval(t);
+  }, []);
   return (
     <div className="flex-1 grid grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] min-h-0 relative">
       {win === 'cult' && <motion.div className="absolute inset-0 pointer-events-none z-0" initial={{ y: '40%', opacity: 0 }} animate={{ y: 0, opacity: .9 }} transition={{ duration: 2 }}><Tentacles className="w-full h-full" color="#3A1424" /></motion.div>}
@@ -374,7 +390,7 @@ function Reckoning({ v, g, lastColor }: { v: View; g: G; lastColor?: 'red' | 'bl
           <Board map={g.map} path={g.path} used={g.used} lastColor={lastColor} showArrows={false} className="h-full w-full p-2" />
         </div>
       </section>
-      <section className="panel m-8 ml-0 p-6 flex flex-col gap-5 min-h-0 overflow-y-auto">
+      <section ref={report} className="panel m-8 ml-0 p-6 flex flex-col gap-5 min-h-0 overflow-y-auto">
         <div className="flex items-end justify-between">
           <Heading kicker={`Expedition report · ${g.round} watches`}>True colours</Heading>
           <Seal className="w-16 -rotate-12" />

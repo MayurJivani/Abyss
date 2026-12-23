@@ -105,7 +105,7 @@ for (const code of ['FLOG', 'TONG']) {
   const g = by('CHAP');
   await scene('CHAP', unused(g, 'chaplain')!, async p => {
     await p.getByRole('button', { name: /^Play the Chaplain/ }).click(); await snap(p, 'CHAP-card-open');
-    await p.getByRole('button', { name: 'Reveal & use' }).click();
+    await p.getByRole('button', { name: 'Reveal to all & use' }).click();
   });
 }
 // Cult Uprising with no rituals left
