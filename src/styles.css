@@ -1,20 +1,22 @@
 @import "tailwindcss";
 
-/* The Forgotten Expedition: warm journal paper laid over deep ocean. */
+/* Sea of Thieves: dark glass menus in gold filigree, voyage parchment, wax seals, ship's planks and commendation medals. */
 @theme {
-  --color-char: #071F2E;   /* deep ocean: behind every screen */
-  --color-char2: #0E3A50;  /* shallower water: raised surfaces on the deep */
+  --color-char: #061A21;   /* night sea: behind every screen */
+  --color-char2: #0E2A33;  /* raised surfaces on the deep */
+  --color-outline: #1A0E04;
   --color-parch: #EAD6A8;  /* aged parchment */
   --color-parch2: #E2B976; /* toasted parchment */
-  --color-bone: #FFF7E6;
-  --color-sea: #0E8C9A;    /* sea teal, deep enough for bone text */
+  --color-bone: #F6ECD2;   /* menu cream */
+  --color-sea: #0E8C9A;
   --color-teal: #14B8B5;
   --color-turq: #4FE0D4;
   --color-blood: #D8342C;
-  --color-gold: #F5B83D;
+  --color-gold: #F2C66D;
+  --color-trim: #C9A055;   /* the gold filigree around menus */
   --color-brown: #94582A;
   --color-ink: #3D2416;
-  --color-mute: #A8DCE6;
+  --color-mute: #B8C4BE;
   --color-wood: #6B3A1C;
   --font-display: "IM Fell English SC", "IM Fell English", Georgia, serif;
   --font-serif: "IM Fell English", Georgia, serif;
@@ -24,160 +26,217 @@
 
 :root { color-scheme: dark; background: var(--color-char); color: var(--color-bone); font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; }
 body { margin: 0; min-height: 100dvh; }
-::selection { background: var(--color-blood); color: var(--color-bone); }
+::selection { background: var(--color-gold); color: var(--color-outline); }
 :focus-visible { outline: 2px solid var(--color-gold); outline-offset: 3px; border-radius: 4px; }
-* { scrollbar-width: thin; scrollbar-color: #3B5A6C transparent; }
+* { scrollbar-width: thin; scrollbar-color: #8A6A30 transparent; }
 .tnum { font-variant-numeric: tabular-nums; }
 
-.display { font-family: var(--font-display); letter-spacing: .04em; }
-.serif { font-family: var(--font-serif); }
-.hand { font-family: var(--font-hand); }
-.label { font-family: var(--font-sans); font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--color-mute); }
-.parchment .label, .page .label { color: var(--color-brown); }
+@layer components {
+  .display { font-family: var(--font-display); letter-spacing: .04em; }
+  .serif { font-family: var(--font-serif); }
+  .hand { font-family: var(--font-hand); }
+  .label { font-family: var(--font-sans); font-size: 11px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--color-trim); }
+  .parchment .label, .page .label { color: var(--color-brown); }
 
-/* The deep: abyss blue with faint engraved swell lines and a dark vignette. */
-.tar {
-  background-color: var(--color-char);
-  background-image:
-    radial-gradient(ellipse at 50% -10%, rgb(20 184 181 / .22), transparent 60%),
-    radial-gradient(ellipse at 50% 120%, rgb(0 0 0 / .6), transparent 60%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='36'%3E%3Cpath d='M0 18q15-9 30 0t30 0t30 0t30 0' fill='none' stroke='%234FE0D4' stroke-opacity='.08' stroke-width='1.3'/%3E%3C/svg%3E"),
-    linear-gradient(180deg, #0A3348, #071F2E 55%, #04131D);
-  background-size: auto, auto, 120px 36px, auto;
-  background-attachment: fixed;
+  /* The night sea behind the menus: a last glow at the surface, deepening to black. */
+  .tar {
+    background-color: var(--color-char);
+    background-image:
+      linear-gradient(105deg, transparent 30%, rgb(220 255 250 / .04) 34%, transparent 40%, transparent 55%, rgb(220 255 250 / .03) 58%, transparent 63%),
+      radial-gradient(ellipse at 50% -15%, rgb(70 200 200 / .28), transparent 55%),
+      radial-gradient(ellipse at 50% 125%, rgb(0 0 0 / .75), transparent 60%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='36'%3E%3Cpath d='M0 18q15-9 30 0t30 0t30 0t30 0' fill='none' stroke='%23B8FFF6' stroke-opacity='.06' stroke-width='1.6'/%3E%3C/svg%3E"),
+      linear-gradient(180deg, #0F4552, #0A2C36 40%, #061A21 75%, #030D11);
+    background-size: auto, auto, auto, 120px 36px, auto;
+    background-attachment: fixed;
+  }
+  /* Dangerous waters: the deep closes in when the ship nears the Kraken. */
+  .tar[data-danger="true"] {
+    background-image:
+      radial-gradient(ellipse at 50% -10%, rgb(150 20 80 / .3), transparent 60%),
+      radial-gradient(ellipse at 50% 120%, rgb(0 0 0 / .8), transparent 65%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='36'%3E%3Cpath d='M0 18q15-9 30 0t30 0t30 0t30 0' fill='none' stroke='%23FF7AB0' stroke-opacity='.07' stroke-width='1.3'/%3E%3C/svg%3E"),
+      linear-gradient(180deg, #24102F, #120F24 55%, #070A14);
+    background-color: #120F24; transition: background-color 2s;
+  }
+
+  /* Painted ship's planks: wide boards, dark seams, a warm grain. */
+  .wood {
+    background-color: var(--color-wood);
+    background-image:
+      radial-gradient(ellipse at 50% 40%, transparent 35%, rgb(20 8 2 / .65)),
+      repeating-linear-gradient(180deg, transparent 0 58px, #2B1607 58px 61px, rgb(255 210 150 / .12) 61px 63px),
+      repeating-linear-gradient(91deg, rgb(0 0 0 / .1) 0 2px, transparent 2px 13px, rgb(255 220 180 / .05) 13px 15px, transparent 15px 31px),
+      linear-gradient(180deg, #7A4320, #4A260F);
+  }
+
+  /* The menu panel: dark glass in a double gold frame with diamond corners. */
+  .panel {
+    position: relative; color: var(--color-bone);
+    background:
+      radial-gradient(ellipse at 50% 0%, rgb(242 198 109 / .09), transparent 60%),
+      linear-gradient(180deg, rgb(16 36 43 / .96), rgb(5 14 18 / .97));
+    border: 12px solid transparent;
+    border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' fill='none'%3E%3Crect x='1.5' y='1.5' width='33' height='33' rx='2' stroke='%23C9A055' stroke-width='1.5'/%3E%3Crect x='5.5' y='5.5' width='25' height='25' stroke='%23C9A055' stroke-opacity='.4'/%3E%3Cg fill='%23F2CF7A' stroke='%231A0E04' stroke-width='.8'%3E%3Cpath d='M5.5 .8L10.2 5.5L5.5 10.2L.8 5.5Z'/%3E%3Cpath d='M30.5 .8L35.2 5.5L30.5 10.2L25.8 5.5Z'/%3E%3Cpath d='M5.5 25.8L10.2 30.5L5.5 35.2L.8 30.5Z'/%3E%3Cpath d='M30.5 25.8L35.2 30.5L30.5 35.2L25.8 30.5Z'/%3E%3C/g%3E%3C/svg%3E") 12 stretch;
+    box-shadow: 0 18px 40px -14px rgb(0 0 0 / .85);
+  }
+  .panel-lit { box-shadow: 0 0 28px -4px rgb(242 198 109 / .45), 0 18px 40px -14px rgb(0 0 0 / .85); }
+  /* The Ferry of the Damned: where drowned sailors wait out the voyage. */
+  .ferry { background: radial-gradient(ellipse at 50% 0%, rgb(90 230 170 / .22), transparent 65%), linear-gradient(180deg, rgb(10 32 27 / .97), rgb(3 10 9 / .98)); }
+
+  /* A roster row: dark plate with a gold edge, like the crew list in the tab menu. */
+  .plate {
+    color: var(--color-bone); border-radius: 3px;
+    background: linear-gradient(90deg, rgb(22 44 52 / .95), rgb(8 18 22 / .92));
+    border: 1px solid rgb(201 160 85 / .45); border-left: 3px solid var(--color-trim);
+    box-shadow: 0 6px 14px -6px rgb(0 0 0 / .7);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .plate-lit { border-color: #F2CF7A; box-shadow: 0 0 0 1px #F2CF7A, 0 0 18px rgb(242 207 122 / .35); }
+
+  /* Header and tab bar: the HUD strips, trimmed in gold. */
+  .hud { background: linear-gradient(180deg, rgb(4 12 15 / .97), rgb(10 26 32 / .93)); border-bottom: 1.5px solid var(--color-trim); box-shadow: 0 1px 0 rgb(0 0 0 / .6), 0 10px 24px -10px rgb(0 0 0 / .7); }
+  .tabbar { background: linear-gradient(180deg, rgb(10 22 27 / .97), rgb(4 10 13 / .99)); border-top: 1.5px solid var(--color-trim); box-shadow: 0 -1px 0 rgb(0 0 0 / .6), 0 -10px 24px -8px rgb(0 0 0 / .7); }
+
+  /* Aged parchment: warm base, mottled foxing, a fine paper grain, burnt edges. */
+  .parchment, .page {
+    color: var(--color-ink);
+    background-color: var(--color-parch);
+    background-image:
+      radial-gradient(ellipse at 18% 12%, rgb(214 140 60 / .22), transparent 40%),
+      radial-gradient(ellipse at 88% 84%, rgb(214 140 60 / .28), transparent 45%),
+      radial-gradient(ellipse at 62% 38%, rgb(255 252 236 / .25), transparent 55%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .22 0 0 0 0 .14 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+    box-shadow: inset 0 0 60px rgb(110 58 18 / .6), inset 0 0 0 1.5px rgb(120 70 30 / .35), 0 14px 34px -10px rgb(0 0 0 / .8);
+  }
+  .parchment .text-mute, .page .text-mute { color: #7A4E2E; }
+  /* A journal page: ruled faintly, with the shadow of the binding on one side. */
+  .page { background-image: linear-gradient(90deg, rgb(73 59 53 / .22), transparent 7%), repeating-linear-gradient(transparent 0 31px, rgb(73 59 53 / .07) 31px 32px), radial-gradient(ellipse at 88% 84%, rgb(122 92 69 / .2), transparent 45%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .22 0 0 0 0 .14 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+  /* Torn top and bottom edges. */
+  .torn {
+    --tear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='8' preserveAspectRatio='none'%3E%3Cpath d='M0 8V3l4 2 5-3 6 4 4-3 7 2 5-4 6 3 5-2 6 3 4-2 8 3V8Z'/%3E%3C/svg%3E");
+    -webkit-mask: var(--tear) top / 60px 8px repeat-x, linear-gradient(#000 0 0) center / 100% calc(100% - 14px) no-repeat, var(--tear) bottom / 60px 8px repeat-x;
+    mask: var(--tear) top / 60px 8px repeat-x, linear-gradient(#000 0 0) center / 100% calc(100% - 14px) no-repeat, var(--tear) bottom / 60px 8px repeat-x;
+  }
+  /* A fold mark across a map. */
+  .folds { position: relative; }
+  .folds::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, transparent calc(50% - 1px), rgb(73 59 53 / .18) 50%, rgb(255 248 228 / .25) calc(50% + 1px), transparent calc(50% + 3px)), linear-gradient(180deg, transparent calc(50% - 1px), rgb(73 59 53 / .14) 50%, rgb(255 248 228 / .2) calc(50% + 1px), transparent calc(50% + 3px)); }
+
+  /* A brass pin through the top of a card. */
+  .pin { position: relative; }
+  .pin::before {
+    content: ""; position: absolute; top: -6px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; z-index: 2;
+    background: radial-gradient(circle at 35% 30%, #F6DFA6, #C49A54 45%, #6B4E22 100%); box-shadow: 1px 3px 3px rgb(0 0 0 / .45);
+  }
+  .pin-red::before { background: radial-gradient(circle at 35% 30%, #F2A39B, #A63D38 45%, #4E1715 100%); }
+
+  /* A strip of yellowed tape. */
+  .tape { position: relative; }
+  .tape::after { content: ""; position: absolute; top: -10px; left: 50%; width: 76px; height: 22px; margin-left: -38px; transform: rotate(-3deg); background: rgb(236 222 180 / .7); box-shadow: 0 1px 2px rgb(0 0 0 / .2); }
+
+  /* Rope border around framed panels. */
+  .rope { border: 6px solid transparent; border-image: repeating-linear-gradient(45deg, #8C6B45 0 4px, #C9A36B 4px 7px, #5D4329 7px 9px) 6; }
+
+  /* Menu buttons: dark glass in a gold hairline; lit gold when chosen. */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+    min-height: 48px; padding: 0 1.1rem; border-radius: 3px;
+    font-family: var(--font-display); font-size: 1.05rem; letter-spacing: .08em;
+    color: var(--color-bone); border: 1.5px solid #B8914A;
+    background: linear-gradient(180deg, rgb(30 50 58 / .95), rgb(10 20 25 / .97));
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / .6), inset 0 0 0 3px rgb(201 160 85 / .16), 0 6px 12px -6px rgb(0 0 0 / .7);
+    text-shadow: 0 1px 0 rgb(0 0 0 / .6);
+    transition: background-color .15s, color .15s, border-color .15s, transform .1s, box-shadow .15s, filter .15s; touch-action: manipulation; user-select: none; cursor: pointer;
+  }
+  .btn:hover:not(:disabled) { border-color: #F2CF7A; color: #FFF4D6; filter: brightness(1.1); }
+  .btn:active:not(:disabled) { transform: translateY(1px) scale(.985); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-solid { color: #F2FFFD; background: linear-gradient(180deg, #2C8F96, #145A62); border-color: #8FF0E6; box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), 0 0 14px -2px rgb(80 230 220 / .55); }
+  .btn-blood { color: #FFE6E0; background: linear-gradient(180deg, #8E1E18, #4E0C09); border-color: #E2655A; box-shadow: inset 0 1px 0 rgb(255 200 190 / .2), 0 0 14px -4px rgb(230 70 60 / .5); }
+  .btn-gold { color: #241405; text-shadow: 0 1px 0 rgb(255 240 200 / .5); background: linear-gradient(180deg, #FBE3A2, #D9A64A); border-color: #FFF2CC; box-shadow: inset 0 1px 0 rgb(255 255 240 / .7), 0 0 16px -2px rgb(242 198 109 / .6); }
+  .btn-gold:hover:not(:disabled) { color: #241405; }
+  /* On paper the plain button is a pressed tan tab with ink lettering. */
+  .btn-ink, :is(.page, .parchment) .btn:not(.btn-blood, .btn-gold, .btn-solid, .stamp) { color: var(--color-ink); text-shadow: none; border-color: #8A5A2A; background: linear-gradient(180deg, #F4E3BC, #DCC08A); box-shadow: inset 0 1px 0 rgb(255 255 240 / .7), 0 3px 0 #8A5A2A; }
+  .warn { color: #FF9A8C; }
+  :is(.page, .parchment) .warn { color: var(--color-blood); font-weight: 700; }
+  .cultink { color: #E0B8FF; }
+  :is(.page, .parchment) .cultink { color: #7A2BB8; }
+
+  /* The main action: a gold-leaf bar with diamond studs, the "Set Sail" of every screen. */
+  .stamp {
+    position: relative; min-height: 58px; padding: 0 2.2rem; font-size: clamp(.95rem, 4.2vw, 1.15rem); letter-spacing: .12em; text-transform: uppercase;
+    color: #241405; text-shadow: 0 1px 0 rgb(255 240 200 / .6);
+    background: linear-gradient(180deg, #FCE7AE 0%, #EBC067 48%, #C9922F 52%, #E2B04E 100%);
+    border: 1.5px solid #FFF0C4; border-radius: 3px;
+    box-shadow: inset 0 0 0 1px #7A5214, inset 0 0 0 3px rgb(255 240 200 / .5), 0 0 0 1.5px #3A2408, 0 0 22px -4px rgb(242 198 109 / .55), 0 10px 18px -8px rgb(0 0 0 / .7);
+  }
+  .stamp:hover:not(:disabled) { color: #241405; }
+  .stamp::before, .stamp::after { content: ""; position: absolute; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; rotate: 45deg; background: #3A2408; box-shadow: 0 0 0 1.5px #FFF0C4; }
+  .stamp::before { left: 12px; }
+  .stamp::after { right: 12px; }
+  .stamp.btn-solid { color: var(--color-bone); text-shadow: 0 1px 0 #000; background: linear-gradient(180deg, rgb(22 46 54 / .95), rgb(8 18 22 / .97)); border-color: var(--color-trim); box-shadow: inset 0 0 0 1px #000, inset 0 0 0 3px rgb(201 160 85 / .25), 0 10px 18px -8px rgb(0 0 0 / .7); }
+  .stamp.btn-solid:hover:not(:disabled) { color: #FFF4D6; }
+  .stamp.btn-solid::before, .stamp.btn-solid::after { background: var(--color-trim); box-shadow: none; }
+  /* Ready: the emerald of a completed commendation. */
+  .stamp.btn-gold { color: #062012; text-shadow: 0 1px 0 rgb(200 255 220 / .5); background: linear-gradient(180deg, #A6F0C4 0%, #4CC383 48%, #2A9A5C 52%, #3FB474 100%); border-color: #DFFFEB; box-shadow: inset 0 0 0 1px #0E4A2A, inset 0 0 0 3px rgb(220 255 235 / .45), 0 0 0 1.5px #06200F, 0 0 22px -4px rgb(90 220 150 / .5), 0 10px 18px -8px rgb(0 0 0 / .7); }
+  .stamp.btn-gold::before, .stamp.btn-gold::after { background: #06200F; box-shadow: 0 0 0 1.5px #DFFFEB; }
+  .stamp:disabled { filter: saturate(.2) brightness(.75); opacity: .7; }
+
+  /* Futile Club: a letter of marque with Nil pressed into pink wax. */
+  .club-ticket {
+    display: flex; align-items: center; gap: .9rem; min-height: 64px; max-width: 26rem; padding: .55rem 1.4rem .55rem .7rem; margin-left: 10px;
+    border-radius: 2px; text-decoration: none; rotate: -1.2deg;
+    transition: rotate .2s, translate .2s, filter .2s;
+  }
+  .club-seal {
+    display: grid; place-items: center; flex-shrink: 0; width: 58px; height: 58px; margin-left: -24px;
+    border-radius: 47% 53% 50% 48% / 52% 46% 54% 48%;
+    background: radial-gradient(circle at 38% 32%, #FF7DB4, #E0186E 55%, #9C0B47);
+    box-shadow: inset 0 0 0 4px rgb(120 0 50 / .35), inset 0 -3px 4px rgb(60 0 25 / .45), 0 3px 5px rgb(0 0 0 / .45);
+  }
+  .club-cat { width: 40px; overflow: visible; rotate: -8deg; transition: rotate .3s; }
+  .club-star { transform-box: fill-box; transform-origin: center; transition: rotate .6s; }
+  a.club-ticket:hover { rotate: 0deg; translate: 0 -2px; filter: drop-shadow(0 6px 8px rgb(0 0 0 / .45)); }
+  a.club-ticket:hover .club-cat { rotate: 8deg; }
+  a.club-ticket:hover .club-star { rotate: 144deg; }
+  a.club-ticket:active { translate: 0 2px; filter: none; transition-duration: .05s; }
+  a.club-ticket:focus-visible { outline-offset: 5px; }
+
+  .field { width: 100%; min-height: 50px; padding: 0 .9rem; background: rgb(0 0 0 / .4); border: 1.5px solid #8A6A30; box-shadow: inset 0 2px 6px rgb(0 0 0 / .5); border-radius: 3px; color: inherit; font-size: 1.1rem; }
+  .page .field, .parchment .field { background: rgb(255 250 235 / .45); border-color: #9A8167; border-width: 0 0 2px; border-radius: 0; box-shadow: none; font-family: var(--font-hand); font-size: 1.7rem; }
+  .field:focus { border-color: var(--color-gold); box-shadow: inset 0 2px 6px rgb(0 0 0 / .5), 0 0 12px -2px rgb(242 198 109 / .5); outline: none; }
+
+  /* A switch with a brass knob: the knob's side says on or off, not only the colour. */
+  .toggle { appearance: none; flex-shrink: 0; position: relative; width: 46px; height: 26px; border-radius: 999px; cursor: pointer; background: #0A1418; border: 1.5px solid var(--color-trim); box-shadow: inset 0 2px 4px rgb(0 0 0 / .6); transition: background .15s; }
+  .toggle::before { content: ""; position: absolute; top: 2.5px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #FFF4D0, #C9A055 60%, #6B4E22); box-shadow: 0 1px 2px rgb(0 0 0 / .6); transition: translate .15s; }
+  .toggle:checked { background: linear-gradient(180deg, #E9B94E, #A87420); }
+  .toggle:checked::before { translate: 19px 0; }
+  input[type="range"] { accent-color: var(--color-gold); }
+
+  /* An interaction prompt keycap, as in "Hold E". */
+  .key { display: inline-grid; place-items: center; min-width: 1.9em; height: 1.9em; padding: 0 .45em; border: 1.5px solid currentColor; border-bottom-width: 3px; border-radius: 5px; font: 700 .7em/1 var(--font-sans); letter-spacing: .1em; text-transform: uppercase; vertical-align: middle; }
+
+  /* A card back: dark lacquer, gold frame. */
+  .card-back { color: var(--color-trim); background: radial-gradient(circle at 50% 40%, #16414C, #081B22 70%); box-shadow: inset 0 0 0 2px var(--color-trim), inset 0 0 0 5px #081B22, inset 0 0 0 6px rgb(201 160 85 / .5), 0 6px 12px -4px rgb(0 0 0 / .6); }
+
+  /* Dotted rule between sections, like a plotted course. */
+  .rule { height: 8px; background: radial-gradient(circle, currentColor 1px, transparent 1.5px) 0 50% / 8px 8px repeat-x; opacity: .45; }
+
+  /* Faction tags and post ribbons: colour plus a glyph and a word, never colour alone. */
+  .tag { display: inline-flex; align-items: center; gap: .35rem; padding: .15rem .75rem; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 50%, 100% 100%, 0 100%, 6px 50%); box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), inset 0 -2px 0 rgb(0 0 0 / .25); }
+
+  /* Commendation medals: a coloured plate in a polished gold rim. */
+  .medal { display: inline-grid; grid-template: 100% / 100%; place-items: center; border-radius: 50%; box-shadow: inset 0 3px 2px rgb(255 255 255 / .4), inset 0 -4px 5px rgb(0 0 0 / .35), 0 0 0 1.5px #FFF0C0, 0 0 0 4px #C9922F, 0 0 0 5.5px #3A2408, 0 6px 10px 1px rgb(0 0 0 / .5); }
+  .medal-bronze { background: radial-gradient(circle at 35% 30%, #FFE3A0, #F5B83D 50%, #B86A14); color: #4A2508; }
+  .medal-bone { background: radial-gradient(circle at 35% 30%, #FFFFFF, #FFF0CF 55%, #E3BE85); color: #4A2A14; }
+  .medal-wood { background: radial-gradient(circle at 35% 30%, #D58A4E, #A0582A 55%, #66330F); color: #FFF7E6; }
+  .medal-blood { background: radial-gradient(circle at 35% 30%, #FF8A75, #E0342B 55%, #8C140F); color: #FFF7E6; }
+  .medal-abyss { background: radial-gradient(circle at 35% 30%, #4FB8C0, #136A80 50%, #08334A); color: #FFF7E6; }
+  .medal-teal { background: radial-gradient(circle at 35% 30%, #8FF5D8, #1BBF9A 55%, #0B6B5A); color: #FFF7E6; }
+  .medal-violet { background: radial-gradient(circle at 35% 30%, #D9A2FF, #9B3FD8 55%, #4E1680); color: #FFF7E6; }
+  .medal-orange { background: radial-gradient(circle at 35% 30%, #FFC98A, #F47B20 55%, #9A3A08); color: #FFF7E6; }
 }
-/* Dangerous waters: the deep closes in when the ship nears the Kraken. */
-.tar[data-danger="true"] {
-  background-image:
-    radial-gradient(ellipse at 50% -10%, rgb(150 20 80 / .3), transparent 60%),
-    radial-gradient(ellipse at 50% 120%, rgb(0 0 0 / .8), transparent 65%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='36'%3E%3Cpath d='M0 18q15-9 30 0t30 0t30 0t30 0' fill='none' stroke='%23FF7AB0' stroke-opacity='.07' stroke-width='1.3'/%3E%3C/svg%3E"),
-    linear-gradient(180deg, #24102F, #120F24 55%, #070A14);
-  background-color: #120F24; transition: background-color 2s;
-}
-
-/* A worn tabletop for the lobby spread. */
-.wood {
-  background-color: var(--color-wood);
-  background-image:
-    radial-gradient(ellipse at 50% 50%, transparent 40%, rgb(0 0 0 / .6)),
-    repeating-linear-gradient(92deg, rgb(0 0 0 / .14) 0 2px, transparent 2px 9px, rgb(255 220 180 / .04) 9px 11px, transparent 11px 23px),
-    linear-gradient(180deg, #5A3218, #331B0C);
-}
-
-/* Aged parchment: warm base, mottled foxing, a fine paper grain, burnt edges. */
-.parchment, .page {
-  color: var(--color-ink);
-  background-color: var(--color-parch);
-  background-image:
-    radial-gradient(ellipse at 18% 12%, rgb(214 140 60 / .22), transparent 40%),
-    radial-gradient(ellipse at 88% 84%, rgb(214 140 60 / .28), transparent 45%),
-    radial-gradient(ellipse at 62% 38%, rgb(255 252 236 / .25), transparent 55%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .22 0 0 0 0 .14 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-  box-shadow: inset 0 0 50px rgb(120 66 24 / .55), inset 0 0 5px rgb(110 60 20 / .65), 0 14px 34px -10px rgb(0 0 0 / .75);
-}
-.parchment .text-mute, .page .text-mute { color: #7A4E2E; }
-/* A journal page: ruled faintly, with the shadow of the binding on one side. */
-.page { background-image: linear-gradient(90deg, rgb(73 59 53 / .22), transparent 7%), repeating-linear-gradient(transparent 0 31px, rgb(73 59 53 / .07) 31px 32px), radial-gradient(ellipse at 88% 84%, rgb(122 92 69 / .2), transparent 45%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .22 0 0 0 0 .14 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
-.page-r { background-image: linear-gradient(270deg, rgb(73 59 53 / .22), transparent 7%), repeating-linear-gradient(transparent 0 31px, rgb(73 59 53 / .07) 31px 32px), radial-gradient(ellipse at 12% 84%, rgb(122 92 69 / .2), transparent 45%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .22 0 0 0 0 .14 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
-
-/* Torn top and bottom edges. */
-.torn {
-  --tear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='8' preserveAspectRatio='none'%3E%3Cpath d='M0 8V3l4 2 5-3 6 4 4-3 7 2 5-4 6 3 5-2 6 3 4-2 8 3V8Z'/%3E%3C/svg%3E");
-  -webkit-mask: var(--tear) top / 60px 8px repeat-x, linear-gradient(#000 0 0) center / 100% calc(100% - 14px) no-repeat, var(--tear) bottom / 60px 8px repeat-x;
-  mask: var(--tear) top / 60px 8px repeat-x, linear-gradient(#000 0 0) center / 100% calc(100% - 14px) no-repeat, var(--tear) bottom / 60px 8px repeat-x;
-}
-/* A fold mark across a map. */
-.folds { position: relative; }
-.folds::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, transparent calc(50% - 1px), rgb(73 59 53 / .18) 50%, rgb(255 248 228 / .25) calc(50% + 1px), transparent calc(50% + 3px)), linear-gradient(180deg, transparent calc(50% - 1px), rgb(73 59 53 / .14) 50%, rgb(255 248 228 / .2) calc(50% + 1px), transparent calc(50% + 3px)); }
-
-/* A brass pin through the top of a card. */
-.pin { position: relative; }
-.pin::before {
-  content: ""; position: absolute; top: -6px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; z-index: 2;
-  background: radial-gradient(circle at 35% 30%, #F6DFA6, #C49A54 45%, #6B4E22 100%); box-shadow: 1px 3px 3px rgb(0 0 0 / .45);
-}
-.pin-red::before { background: radial-gradient(circle at 35% 30%, #F2A39B, #A63D38 45%, #4E1715 100%); }
-
-/* A strip of yellowed tape. */
-.tape { position: relative; }
-.tape::after { content: ""; position: absolute; top: -10px; left: 50%; width: 76px; height: 22px; margin-left: -38px; transform: rotate(-3deg); background: rgb(236 222 180 / .7); box-shadow: 0 1px 2px rgb(0 0 0 / .2); }
-
-/* Rope border around framed panels. */
-.rope { border: 6px solid transparent; border-image: repeating-linear-gradient(45deg, #8C6B45 0 4px, #C9A36B 4px 7px, #5D4329 7px 9px) 6; }
-
-.btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
-  min-height: 48px; padding: 0 1.1rem; border-radius: 3px;
-  font-family: var(--font-display); font-size: 1.05rem; letter-spacing: .06em;
-  border: 1.5px solid currentColor; background: transparent; color: var(--color-bone);
-  transition: background-color .15s, color .15s, transform .1s, box-shadow .15s; touch-action: manipulation; user-select: none; cursor: pointer;
-}
-.btn:active:not(:disabled) { transform: translateY(1px); }
-.btn:disabled { opacity: .4; cursor: not-allowed; }
-.btn-solid { background: var(--color-bone); color: var(--color-char); border-color: var(--color-bone); box-shadow: 0 3px 0 rgb(0 0 0 / .35); }
-.btn-blood { background: var(--color-blood); color: var(--color-bone); border-color: var(--color-blood); box-shadow: 0 3px 0 #8C140F; }
-.btn-gold { background: var(--color-gold); color: #3D2416; border-color: var(--color-gold); box-shadow: 0 3px 0 #B86A14; }
-.btn-ink, :is(.page, .parchment) .btn:not(.btn-blood, .btn-gold, .stamp) { color: var(--color-ink); }
-:is(.page, .parchment) .btn-solid:not(.stamp) { background: var(--color-ink); color: var(--color-parch); border-color: var(--color-ink); box-shadow: 0 3px 0 #241A16; }
-.warn { color: #FF9A8C; }
-:is(.page, .parchment) .warn { color: var(--color-blood); font-weight: 700; }
-.cultink { color: #E0B8FF; }
-:is(.page, .parchment) .cultink { color: #7A2BB8; }
-
-/* The stamp: primary actions are struck like a seal into the page. */
-.stamp {
-  position: relative; min-height: 56px; font-size: clamp(.95rem, 4.2vw, 1.2rem); letter-spacing: .08em; text-transform: uppercase;
-  background: linear-gradient(180deg, #F04A3C, #C42A22); color: var(--color-bone); border: 2px solid #8C140F; border-radius: 8px;
-  box-shadow: inset 0 0 0 3px #E0342B, inset 0 0 0 4.5px rgb(255 230 190 / .7), 0 5px 0 #8C140F, 0 12px 20px -8px rgb(0 0 0 / .55);
-  text-shadow: 0 2px 0 rgb(100 10 5 / .5);
-}
-.stamp:active:not(:disabled) { transform: translateY(4px) scale(.985); box-shadow: inset 0 0 0 3px #E0342B, inset 0 0 0 4.5px rgb(255 230 190 / .7), 0 1px 0 #8C140F; }
-.stamp.btn-solid { background: linear-gradient(180deg, #17A9BF, #0B7A94); border-color: #064A5E; color: var(--color-bone); text-shadow: 0 2px 0 rgb(0 40 60 / .5); box-shadow: inset 0 0 0 3px #12959F, inset 0 0 0 4.5px rgb(200 255 250 / .6), 0 5px 0 #064A5E, 0 12px 20px -8px rgb(0 0 0 / .5); }
-.stamp.btn-gold { background: linear-gradient(180deg, #FFD266, #F2A81E); border-color: #B86A14; color: #4A2508; text-shadow: none; box-shadow: inset 0 0 0 3px #F5B83D, inset 0 0 0 4.5px rgb(255 255 255 / .6), 0 5px 0 #B86A14; }
-.stamp:disabled { filter: saturate(.3); }
-
-/* Futile Club: a letter of marque with Nil pressed into pink wax. */
-.club-ticket {
-  display: flex; align-items: center; gap: .9rem; min-height: 64px; max-width: 26rem; padding: .55rem 1.4rem .55rem .7rem; margin-left: 10px;
-  border-radius: 2px; text-decoration: none; rotate: -1.2deg;
-  transition: rotate .2s, translate .2s, filter .2s;
-}
-.club-seal {
-  display: grid; place-items: center; flex-shrink: 0; width: 58px; height: 58px; margin-left: -24px;
-  border-radius: 47% 53% 50% 48% / 52% 46% 54% 48%;
-  background: radial-gradient(circle at 38% 32%, #FF7DB4, #E0186E 55%, #9C0B47);
-  box-shadow: inset 0 0 0 4px rgb(120 0 50 / .35), inset 0 -3px 4px rgb(60 0 25 / .45), 0 3px 5px rgb(0 0 0 / .45);
-}
-.club-cat { width: 40px; overflow: visible; rotate: -8deg; transition: rotate .3s; }
-.club-star { transform-box: fill-box; transform-origin: center; transition: rotate .6s; }
-a.club-ticket:hover { rotate: 0deg; translate: 0 -2px; filter: drop-shadow(0 6px 8px rgb(0 0 0 / .45)); }
-a.club-ticket:hover .club-cat { rotate: 8deg; }
-a.club-ticket:hover .club-star { rotate: 144deg; }
-a.club-ticket:active { translate: 0 2px; filter: none; transition-duration: .05s; }
-a.club-ticket:focus-visible { outline-offset: 5px; }
-@media (prefers-reduced-motion: reduce) { .club-ticket, .club-cat, .club-star { transition: none; } a.club-ticket:hover .club-star { rotate: none; } }
-
-.field { width: 100%; min-height: 50px; padding: 0 .9rem; background: rgb(255 250 235 / .08); border: 1.5px solid #4FB8C8; border-radius: 3px; color: inherit; font-size: 1.1rem; }
-.page .field, .parchment .field { background: rgb(255 250 235 / .45); border-color: #9A8167; border-width: 0 0 2px; border-radius: 0; font-family: var(--font-hand); font-size: 1.7rem; }
-.field:focus { border-color: var(--color-gold); outline: none; }
-
-/* Dotted rule between sections, like a plotted course. */
-.rule { height: 8px; background: radial-gradient(circle, currentColor 1px, transparent 1.5px) 0 50% / 8px 8px repeat-x; opacity: .45; }
-
-/* Faction tags: colour plus a glyph and a word, never colour alone. */
-.tag { display: inline-flex; align-items: center; gap: .35rem; padding: .1rem .5rem; border-radius: 2px; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
-
-/* Carved badges: a coloured plate inside a bright gold rim. */
-.medal { display: inline-grid; grid-template: 100% / 100%; place-items: center; border-radius: 50%; box-shadow: inset 0 3px 2px rgb(255 255 255 / .45), inset 0 -4px 5px rgb(0 0 0 / .35), 0 0 0 2.5px #FFD978, 0 0 0 4px #9A5A1A, 0 4px 6px 2px rgb(0 0 0 / .35); }
-.medal-bronze { background: radial-gradient(circle at 35% 30%, #FFE3A0, #F5B83D 50%, #B86A14); color: #4A2508; }
-.medal-bone { background: radial-gradient(circle at 35% 30%, #FFFFFF, #FFF0CF 55%, #E3BE85); color: #4A2A14; }
-.medal-wood { background: radial-gradient(circle at 35% 30%, #D58A4E, #A0582A 55%, #66330F); color: #FFF7E6; }
-.medal-blood { background: radial-gradient(circle at 35% 30%, #FF8A75, #E0342B 55%, #8C140F); color: #FFF7E6; }
-.medal-abyss { background: radial-gradient(circle at 35% 30%, #5FE6E0, #13A0B8 50%, #0B4E6E); color: #FFF7E6; }
-.medal-teal { background: radial-gradient(circle at 35% 30%, #8FF5D8, #1BBF9A 55%, #0B6B5A); color: #FFF7E6; }
-.medal-violet { background: radial-gradient(circle at 35% 30%, #D9A2FF, #9B3FD8 55%, #4E1680); color: #FFF7E6; }
-.medal-orange { background: radial-gradient(circle at 35% 30%, #FFC98A, #F47B20 55%, #9A3A08); color: #FFF7E6; }
 
 @keyframes sway { 0%, 100% { transform: rotate(-2deg) translateY(0); } 50% { transform: rotate(2deg) translateY(-1.5px); } }
 .sway { animation: sway 4.5s ease-in-out infinite; transform-origin: 50% 80%; transform-box: fill-box; }
@@ -195,6 +254,10 @@ a.club-ticket:focus-visible { outline-offset: 5px; }
 
 html[data-contrast="high"] { --color-mute: #DDE6EA; }
 html[data-contrast="high"] .parchment, html[data-contrast="high"] .page { background-image: none; box-shadow: none; background-color: #F2E6CC; color: #000; }
-html[data-contrast="high"] .tar, html[data-contrast="high"] .wood { background-image: none; background-color: #000; }
+html[data-contrast="high"] .tar, html[data-contrast="high"] .wood, html[data-contrast="high"] .panel, html[data-contrast="high"] .plate { background-image: none; background-color: #000; }
 html[data-motion="reduce"] *, html[data-motion="reduce"] *::before { animation: none !important; transition: none !important; }
-@media (prefers-reduced-motion: reduce) { .sway, .drift, .spin-slow, .needle, .writhe, .glare { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .sway, .drift, .spin-slow, .needle, .writhe, .glare { animation: none; }
+  .club-ticket, .club-cat, .club-star, .toggle, .toggle::before { transition: none; }
+  a.club-ticket:hover .club-star { rotate: none; }
+}

@@ -118,7 +118,7 @@ async function move(p: Page, i: number): Promise<string | null> {
 const seen = new Set<string>();
 let idle = 0;
 for (let turn = 0; turn < 400; turn++) {
-  if (await tv.getByText(/win$/).count()) break;
+  if (await tv.getByText(/wins?$/).count()) break;
   let acted = false;
   for (const [i, p] of phones.entries()) {
     // a timed phase can end mid-click and unmount the button: that is not a UI bug
@@ -145,6 +145,9 @@ await phones[1].getByRole('button', { name: 'Secrets' }).click().catch(() => {})
 await snap(phones[1], 'phone1-secrets');
 await phones[1].getByRole('button', { name: 'Chart' }).click().catch(() => {});
 await snap(phones[1], 'phone1-chart');
+await phones[1].getByRole('button', { name: 'Rules' }).click().catch(() => {});
+await phones[1].waitForTimeout(600);
+await snap(phones[1], 'phone1-rules');
 console.log('steps seen:', [...seen].join(', '));
 console.log(errors.length ? `ERRORS:\n${errors.join('\n')}` : 'no page errors');
 await browser.close(); srv.kill();

@@ -22,11 +22,11 @@ export const FactionTag = ({ f, label, className = '' }: { f: Faction; label?: s
 export function Card({ card, hidden, small, selected, onClick, label }: { card?: NavCard | null; hidden?: boolean; small?: boolean; selected?: boolean; onClick?: () => void; label?: string }) {
   const w = small ? 'w-16 h-24' : 'w-[30vw] max-w-40 aspect-[2/3]';
   const body = !card || hidden ? (
-    <div className={`${w} rounded-md border-2 border-[#5D4329] grid place-items-center shadow-lg medal-wood`} style={{ borderRadius: 6 }} aria-label={label ?? 'Face-down card'}>
-      <div className="w-[74%] h-[82%] rounded border border-[#C9A36B]/50 grid place-items-center text-[#C9A36B]"><FactionSigil faction="cult" className="w-1/2 opacity-50" decorative /></div>
+    <div className={`${w} card-back rounded-md grid place-items-center`} aria-label={label ?? 'Face-down card'}>
+      <div className="w-[70%] h-[80%] rotate-45 scale-75 border border-trim/50 grid place-items-center"><FactionSigil faction="cult" className="w-1/2 -rotate-45 opacity-70" decorative /></div>
     </div>
   ) : (
-    <div className={`${w} parchment rounded-md flex flex-col overflow-hidden ${selected ? 'ring-4 ring-blood -translate-y-1.5 rotate-[-1.5deg]' : ''} transition-transform`} aria-label={`${DIR[card.color]}, ${CARD_NAME[card.action]}`}>
+    <div className={`${w} parchment rounded-md flex flex-col overflow-hidden ${selected ? 'ring-4 ring-gold shadow-[0_0_22px_#F2C66D] -translate-y-1.5 rotate-[-1.5deg]' : ''} transition-transform`} aria-label={`${DIR[card.color]}, ${CARD_NAME[card.action]}`}>
       <div className="flex items-center justify-between px-2 py-1" style={{ background: CARD_COLOR[card.color], color: CARD_INK[card.color] }}>
         <span className={`display ${small ? 'text-[11px]' : 'text-base'}`}>{DIR[card.color].toUpperCase()}</span>
         <Arrow color={card.color} className={small ? 'w-3' : 'w-5'} />
@@ -80,7 +80,7 @@ export function JoinQR({ url, className = '' }: { url: string; className?: strin
   const n = qr.getModuleCount();
   const d = useMemo(() => { let p = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) p += `M${c} ${r}h1v1h-1z`; return p; }, [qr, n]);
   return (
-    <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} className={`bg-bone rounded-sm ${className}`} role="img" aria-label={`QR code to board at ${url}`} shapeRendering="crispEdges">
+    <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} className={`bg-bone rounded-sm ring-2 ring-trim ring-offset-4 ring-offset-char ${className}`} role="img" aria-label={`QR code to board at ${url}`} shapeRendering="crispEdges">
       <path d={d} fill="#1E1A14" />
     </svg>
   );
@@ -95,23 +95,22 @@ export const Token = ({ p, className = 'w-10 h-10' }: { p: View['players'][numbe
 );
 
 /**
- * A crew member pinned into the journal: insignia portrait, name, handwritten notes.
- * Lost sailors are crossed out in red ink but stay readable.
+ * A crew member on the roster: medal portrait, name, notes.
+ * Lost sailors are crossed out in red but stay readable.
  */
-export function Dossier({ p, i = 0, notes, tag, highlight, size = 'md', className = '' }: {
+export function Dossier({ p, notes, tag, highlight, size = 'md', className = '' }: {
   p: View['players'][number]; i?: number; notes?: ReactNode; tag?: ReactNode; highlight?: boolean; size?: 'sm' | 'md' | 'lg'; className?: string;
 }) {
-  const tilt = [-1.6, 1.2, -0.6, 1.8, -1.2, 0.8][i % 6];
   const port = size === 'lg' ? 'w-20 h-20' : size === 'md' ? 'w-14 h-14' : 'w-11 h-11';
   return (
-    <div className={`parchment pin ${p.alive ? '' : 'pin-red'} rounded-[2px] flex items-center gap-3 ${size === 'sm' ? 'px-2.5 py-2' : 'px-3.5 py-3'} ${highlight ? 'outline-3 outline-gold outline-offset-2' : ''} ${className}`} style={{ rotate: `${tilt}deg` }}>
+    <div className={`plate ${highlight ? 'plate-lit' : ''} flex items-center gap-3 ${size === 'sm' ? 'px-3 py-2' : 'px-4 py-3'} ${className}`}>
       <span className="relative shrink-0">
         <Token p={p} className={port} />
         {!p.alive && <svg viewBox="0 0 40 40" className="absolute -inset-1 text-blood" aria-hidden><path d="M6 8L34 33M33 7L7 34" stroke="currentColor" strokeWidth={4} strokeLinecap="round" /></svg>}
       </span>
       <span className="flex-1 min-w-0">
         <span className={`display block truncate leading-tight ${size === 'lg' ? 'text-3xl' : size === 'md' ? 'text-2xl' : 'text-xl'} ${p.alive ? '' : 'line-through decoration-blood decoration-2'}`}>{p.name}</span>
-        {notes && <span className="block text-[#5A3418]">{notes}</span>}
+        {notes && <span className="block text-mute">{notes}</span>}
       </span>
       {tag}
     </div>
@@ -127,14 +126,14 @@ export function useCountdown(until: number | null | undefined) {
 
 export function Prefs({ ink = false, tv = false }: { ink?: boolean; tv?: boolean }) {
   const p = usePrefs();
-  const row = 'flex items-center justify-between gap-4 min-h-11';
+  const row = 'flex items-center justify-between gap-4 min-h-13 border-b border-trim/20 last:border-0 display text-lg';
   return (
-    <div className={`flex flex-col gap-1 ${ink ? 'text-ink' : ''}`}>
-      <label className={row}><span>Sound</span><input type="checkbox" className="w-5 h-5 accent-gold" checked={!p.mute} onChange={e => { setPrefs({ mute: !e.target.checked }); if (!e.target.checked) stopAmbience(); else if (tv) startAmbience(); }} /></label>
-      {tv && <label className={row}><span>Sea ambience</span><input type="checkbox" className="w-5 h-5 accent-gold" checked={p.ambient} onChange={e => { setPrefs({ ambient: e.target.checked }); e.target.checked ? startAmbience() : stopAmbience(); }} /></label>}
-      <label className={row}><span>Effects volume</span><input type="range" min={0} max={1} step={0.1} value={p.fx} onChange={e => setPrefs({ fx: +e.target.value })} className="w-36 accent-gold" aria-label="Effects volume" /></label>
-      <label className={row}><span>Reduced motion</span><input type="checkbox" className="w-5 h-5 accent-gold" checked={p.motion === 'reduce'} onChange={e => setPrefs({ motion: e.target.checked ? 'reduce' : 'auto' })} /></label>
-      <label className={row}><span>High contrast</span><input type="checkbox" className="w-5 h-5 accent-gold" checked={p.contrast === 'high'} onChange={e => setPrefs({ contrast: e.target.checked ? 'high' : 'normal' })} /></label>
+    <div className={`flex flex-col ${ink ? 'text-ink' : ''}`}>
+      <label className={row}><span>Sound</span><input type="checkbox" className="toggle" checked={!p.mute} onChange={e => { setPrefs({ mute: !e.target.checked }); if (!e.target.checked) stopAmbience(); else if (tv) startAmbience(); }} /></label>
+      {tv && <label className={row}><span>Sea ambience</span><input type="checkbox" className="toggle" checked={p.ambient} onChange={e => { setPrefs({ ambient: e.target.checked }); e.target.checked ? startAmbience() : stopAmbience(); }} /></label>}
+      <label className={row}><span>Effects volume</span><input type="range" min={0} max={1} step={0.1} value={p.fx} onChange={e => setPrefs({ fx: +e.target.value })} className="w-36" aria-label="Effects volume" /></label>
+      <label className={row}><span>Reduced motion</span><input type="checkbox" className="toggle" checked={p.motion === 'reduce'} onChange={e => setPrefs({ motion: e.target.checked ? 'reduce' : 'auto' })} /></label>
+      <label className={row}><span>High contrast</span><input type="checkbox" className="toggle" checked={p.contrast === 'high'} onChange={e => setPrefs({ contrast: e.target.checked ? 'high' : 'normal' })} /></label>
     </div>
   );
 }
@@ -143,12 +142,12 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 bg-[#04263A]/75 flex items-end sm:items-center justify-center" onClick={onClose}>
-      <motion.div role="dialog" aria-modal aria-label={title} initial={{ y: 40, opacity: 0, rotateX: 12 }} animate={{ y: 0, opacity: 1, rotateX: 0 }}
-        className="page w-full sm:max-w-lg max-h-[88dvh] overflow-y-auto rounded-t-lg sm:rounded-sm p-5 pt-6" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="display text-2xl">{title}</h2>
-          <button className="btn btn-ink min-h-10 px-3" onClick={onClose} autoFocus>Close</button>
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-end sm:items-center justify-center" onClick={onClose}>
+      <motion.div role="dialog" aria-modal aria-label={title} initial={{ y: 40, opacity: 0, scale: .97 }} animate={{ y: 0, opacity: 1, scale: 1 }}
+        className="panel w-full sm:max-w-lg max-h-[88dvh] overflow-y-auto p-5" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-2">
+          <Heading>{title}</Heading>
+          <button className="btn min-h-10 px-3" onClick={onClose} autoFocus>Close</button>
         </div>
         {children}
       </motion.div>
@@ -156,11 +155,15 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   );
 }
 
-/** A section heading written in the journal: small caps title with a hand-inked underline. */
+/** A menu heading: small caps title over a gold rule with a diamond, as in the Sea of Thieves menus. */
 export const Heading = ({ children, kicker, className = '' }: { children: ReactNode; kicker?: string; className?: string }) => (
   <div className={className}>
-    {kicker && <span className="hand text-xl text-gold leading-none block -rotate-1">{kicker}</span>}
+    {kicker && <span className="label block">{kicker}</span>}
     <h2 className="display text-3xl leading-tight">{children}</h2>
-    <svg viewBox="0 0 200 8" className="w-40 h-2 mt-1 text-current opacity-50" aria-hidden preserveAspectRatio="none"><path d="M2 5C40 2 80 6 120 4S180 3 198 5" stroke="currentColor" strokeWidth={1.6} fill="none" strokeLinecap="round" /></svg>
+    <Divider className="w-44 mt-1.5" />
   </div>
+);
+
+export const Divider = ({ className = '' }: { className?: string }) => (
+  <svg viewBox="0 0 200 10" className={`h-2.5 text-trim ${className}`} aria-hidden preserveAspectRatio="none"><path d="M0 5H88M112 5H200" stroke="currentColor" strokeWidth={1.2} /><path d="M100 .5L104.5 5L100 9.5L95.5 5Z" fill="currentColor" /><path d="M91 5L93 3L95 5L93 7Z M105 5L107 3L109 5L107 7Z" fill="currentColor" opacity=".6" /></svg>
 );

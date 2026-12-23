@@ -22,7 +22,7 @@ export function roomFrom(raw: string, origin = location.origin): string | null {
 export const knockCode = (bytes: Uint8Array) => { const t = new TextDecoder().decode(bytes).trim().toUpperCase(); return CODE.test(t) ? t : null; };
 
 const Beta = () => <span className="font-sans text-[10px] font-bold uppercase tracking-wider border border-current rounded-full px-1.5 opacity-80">Beta</span>;
-const Note = ({ children }: { children: React.ReactNode }) => <p className="text-sm text-[#7A4E2E] text-center">{children}</p>;
+const Note = ({ children }: { children: React.ReactNode }) => <p className="text-sm text-mute text-center">{children}</p>;
 
 /** Host side. A press, not autostart: an AudioContext needs a user gesture anyway. */
 export function KnockAnnounce({ code }: { code: string }) {
@@ -138,7 +138,7 @@ export function QrScanner({ onScan, onClose }: { onScan: (code: string) => void;
 
   return (
     <div className="flex flex-col items-center gap-3">
-      <div className="tape p-2 bg-char w-full max-w-xs aspect-square">
+      <div className="p-1.5 bg-black/50 border-2 border-trim shadow-[0_0_18px_-4px_#F2C66D] rounded-sm w-full max-w-xs aspect-square">
         {error ? <p className="h-full grid place-items-center text-center text-bone p-4">{error}</p>
           : <video ref={video} playsInline muted className="w-full h-full object-cover" aria-label="Camera view for scanning the ship's QR code" />}
       </div>
