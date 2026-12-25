@@ -77,7 +77,7 @@ export function Landing() {
                 <label className="flex flex-col gap-1"><span className="label">Your name aboard</span>
                   <input className="field" value={name} maxLength={16} onChange={e => setName(e.target.value)} autoComplete="nickname" placeholder="sign here" /></label>
                 {err && <p role="alert" className="warn font-bold">{err}</p>}
-                <button className="btn stamp w-full" disabled={busy || !name.trim() || (mode === 'join' && code.length !== 4)}>{busy ? 'Hoisting sails' : mode === 'create' ? 'Open the ship (TV opens in a new tab)' : 'Climb aboard'}</button>
+                <button className="btn stamp w-full" disabled={busy || !name.trim() || (mode === 'join' && code.length !== 4)}>{busy ? 'Hoisting sails' : mode === 'create' ? 'Open the ship' : 'Climb aboard'}</button>
               </motion.form>
             )}
             <p className="text-sm text-mute mt-5 border-t border-trim/30 pt-3">On a TV or projector? Open <b className="text-bone">{location.host}/CODE/tv</b> to show the chart.</p>

@@ -61,13 +61,14 @@ function Dock({ v, onOpts }: { v: View; onOpts: () => void }) {
             <h1 className="display text-5xl leading-none mt-1">The Expedition</h1>
             <Divider className="w-72 mt-3" />
           </div>
-          <div className="flex gap-12 items-center">
-            <div className="p-3 bg-bone rounded-sm"><JoinQR url={url} className="w-60 h-60" /></div>
-            <div className="flex flex-col gap-2">
+          {/* sized to the screen: on a 1280px TV the full-size code ran into the crew panel */}
+          <div className="flex gap-[clamp(2rem,3vw,3rem)] items-center">
+            <div className="p-3 bg-bone rounded-sm shrink-0"><JoinQR url={url} className="w-[clamp(10rem,14vw,15rem)] aspect-square" /></div>
+            <div className="flex flex-col gap-2 min-w-0">
               <span className="label">Board at</span>
               <span className="text-3xl font-bold">{location.host}</span>
               <span className="label mt-4">Ship's code</span>
-              <span className="display text-[8.5rem] leading-[.9] tracking-[.12em] text-gold [text-shadow:0_0_30px_rgb(242_198_109/.45)]" aria-label={`Room code ${v.room.split('').join(' ')}`}>{v.room}</span>
+              <span className="display text-[clamp(4rem,6vw,8.5rem)] leading-[.9] tracking-[.12em] text-gold [text-shadow:0_0_30px_rgb(242_198_109/.45)]" aria-label={`Room code ${v.room.split('').join(' ')}`}>{v.room}</span>
               <KnockAnnounce code={v.room} />
             </div>
           </div>

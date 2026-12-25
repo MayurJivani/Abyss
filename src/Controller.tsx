@@ -462,9 +462,9 @@ function Rite({ v, s, o, ritual, secs }: { v: View; s: S; o: O; ritual: 'convers
     <div className="flex flex-col gap-3">{head}
       <ul className="flex flex-col gap-2">{v.players.filter(p => p.alive).map(p => (
         <li key={p.id} className="flex items-center gap-3"><Token p={p} className="w-8 h-8" /><span className="flex-1">{p.name}</span>
-          <button className="btn min-h-10 w-10 px-0" disabled={!gifts[p.id]} onClick={() => setGifts(g => ({ ...g, [p.id]: (g[p.id] ?? 0) - 1 }))}>−</button>
+          <button className="btn min-h-10 w-10 px-0" disabled={!gifts[p.id]} aria-label={`One gun fewer for ${p.name}`} onClick={() => setGifts(g => ({ ...g, [p.id]: (g[p.id] ?? 0) - 1 }))}>−</button>
           <span className="display text-xl w-6 text-center tnum">{gifts[p.id] ?? 0}</span>
-          <button className="btn min-h-10 w-10 px-0" disabled={total >= 3} onClick={() => setGifts(g => ({ ...g, [p.id]: (g[p.id] ?? 0) + 1 }))}>+</button></li>
+          <button className="btn min-h-10 w-10 px-0" disabled={total >= 3} aria-label={`One more gun for ${p.name}`} onClick={() => setGifts(g => ({ ...g, [p.id]: (g[p.id] ?? 0) + 1 }))}>+</button></li>
       ))}</ul>
       <button className={`btn btn-gold ${dock}`} disabled={o.busy || !total} onClick={() => o.send('ritual', { choice: Object.fromEntries(Object.entries(gifts).filter(([, n]) => n > 0)) })}>Hide {total} gun{total === 1 ? '' : 's'}</button>
       {s.choice ? <p className="text-center cultink">Your gifts are set. They arrive when the ritual ends.</p> : null}
