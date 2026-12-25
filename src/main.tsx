@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MotionConfig } from 'motion/react';
 import '@fontsource/im-fell-english';
@@ -10,15 +11,16 @@ import './styles.css';
 import { usePath } from './net';
 import { usePrefs } from './prefs';
 import { Landing } from './Landing';
-import { Seat } from './Controller';
-import { ConsoleScreen } from './Console';
+// the landing page should not wait for the whole game
+const Seat = lazy(() => import('./Controller').then(m => ({ default: m.Seat })));
+const ConsoleScreen = lazy(() => import('./Console').then(m => ({ default: m.ConsoleScreen })));
 
 function App() {
   const prefs = usePrefs();
   const [room, sub] = usePath().split('/').filter(Boolean);
   const code = room?.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
   const page = !code ? <Landing /> : sub === 'tv' ? <ConsoleScreen room={code} /> : <Seat room={code} key={code} />;
-  return <MotionConfig reducedMotion={prefs.motion === 'reduce' ? 'always' : 'user'}>{page}</MotionConfig>;
+  return <MotionConfig reducedMotion={prefs.motion === 'reduce' ? 'always' : 'user'}><Suspense>{page}</Suspense></MotionConfig>;
 }
 
 createRoot(document.getElementById('root')!).render(<App />);
