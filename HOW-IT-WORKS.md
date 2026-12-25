@@ -46,7 +46,9 @@ Both charts are fixed data in `shared/maps.ts`, built on a doubled-height hex gr
 - **Private delivery.** Each socket receives only `view(room, itsPid)`. Factions, characters, hands, the logbook, mutiny commitments before the reveal, notes, ritual choices and conversions exist only in the owner's `secret` block. The tests walk thousands of states and check no foreign secret appears in any view.
 - **Locked rooms.** After the anchor is raised, joining is refused. Host actions check the host id. Host changes only when the host is gone past a grace period.
 - **Replays and races.** Every state change bumps `seq`. An action that carries an older `seq` is refused, so a duplicate tap or a replayed packet cannot land twice. Node runs handlers one at a time, so simultaneous commits are serialised.
-- **Enumeration.** Room codes are random. Each socket has a sliding-window rate limit; a socket that keeps hitting missing rooms is disconnected.
+- **Enumeration.** Room codes are random. Each socket has a sliding-window rate limit; a socket that keeps hitting missing rooms is disconnected. Wrong codes also count against the address (60 per 10 minutes, Cloudflare's header trusted only from loopback), but an address whose crew is already aboard a ship still reaches that ship, and a valid berth token always resumes, so one typo-prone party behind a NAT never locks out its own TV or phones. One address may open 30 ships per 10 minutes, and an emptied lobby is deleted at once.
+- **Headers.** A strict CSP (`'self'` only; `blob:` scripts for Knock's AudioWorklet, `data:` images for the CSS textures), `nosniff`, `same-origin` referrer, and no framing. Missing files are a 404, not the app page.
+- **Object keys.** Chart ids and ability targets are checked with `Object.hasOwn`, so `__proto__` or `constructor` never reads as a real entry.
 - **Randomness.** Shuffles and deals use `crypto.randomInt`.
 - **Persistence.** Rooms are written to `ABYSS_DATA/rooms.json` (mode 600) and reloaded on start. Idle rooms expire after 12 hours.
 
