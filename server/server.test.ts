@@ -87,6 +87,33 @@ describe('a ship over sockets', () => {
     expect(await new Device('198.51.100.2').call('watch', { room: elsewhere.room })).toMatchObject({ ok: true });
   });
 
+  it('one address cannot fill the harbour with new ships', async () => {
+    const d = new Device('192.0.2.50');
+    for (let i = 0; i < 30; i++) expect(await d.call('create', { name: 'Spam' })).toMatchObject({ ok: true });
+    expect(await d.call('create', { name: 'Spam' })).toMatchObject({ error: /harbour is full/ });
+    expect(await new Device('192.0.2.51').call('create', { name: 'Real' })).toMatchObject({ ok: true });
+  });
+
+  it('an emptied lobby sinks and its code is gone', async () => {
+    const [host] = await crew(1);
+    host.s.close();
+    await new Promise(r => setTimeout(r, 400));
+    expect(await new Device().call('watch', { room: host.room })).toMatchObject({ error: /moored/ });
+  });
+
+  it('passes the host on when the crew comes back after everyone was gone mid-voyage', async () => {
+    const all = await crew(5);
+    await all[0].act('start');
+    await all[1].until(v => !!v.secret);
+    const hostId = all[0].v.me;
+    for (const d of all) d.s.close();
+    await new Promise(r => setTimeout(r, 400)); // the host timer finds nobody to hand over to
+    const back = new Device();
+    expect(await back.call('resume', { room: all[1].room, token: all[1].token })).toMatchObject({ ok: true });
+    const v = await back.until(v => v.host !== hostId);
+    expect(v.host).toBe(v.me);
+  });
+
   it('deals private roles, keeps the TV blind and lets only the right hands act', async () => {
     const all = await crew(6);
     const tv = new Device();

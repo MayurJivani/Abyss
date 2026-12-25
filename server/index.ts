@@ -91,6 +91,14 @@ function watchHost(room: Stored) {
   hostTimers.set(room.code, setTimeout(() => { const h = room.host; E.rehost(room); if (room.host !== h) broadcast(room); }, HOST_GRACE_MS));
 }
 
+/** A lobby with nobody left in it is gone, so its code frees up and the harbour does not fill with ghosts. */
+function sink(room: Stored) {
+  if (room.game || room.players.length || rooms.get(room.code) !== room) return;
+  rooms.delete(room.code);
+  clearTimeout(timers.get(room.code)); clearTimeout(hostTimers.get(room.code));
+  save();
+}
+
 const newCode = () => { let c; do c = E.roomCode(rng); while (rooms.has(c)); return c; };
 const clean = (v: unknown) => String(v ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 type Ack = (r: unknown) => void;
@@ -106,14 +114,20 @@ function clientIp(s: Socket) {
   return raw || null;
 }
 
+/** A sliding window of events per address, swept so idle addresses do not pile up. */
+function perAddress(window: number, max: number) {
+  const seen = new Map<string, number[]>();
+  const recent = (ip: string) => (seen.get(ip) ?? []).filter(t => t > Date.now() - window);
+  setInterval(() => { for (const ip of seen.keys()) { const a = recent(ip); if (a.length) seen.set(ip, a); else seen.delete(ip); } }, window).unref();
+  return { add: (ip: string) => void seen.set(ip, [...recent(ip), Date.now()]), full: (ip: string) => recent(ip).length >= max };
+}
 // Wrong codes cost the address, across reconnects, generously: a whole party can share one public address.
-const CODE_MISSES = { window: 10 * 60_000, max: 60 };
-const codeMisses = new Map<string, number[]>();
-const recentMisses = (ip: string) => (codeMisses.get(ip) ?? []).filter(t => t > Date.now() - CODE_MISSES.window);
-setInterval(() => { for (const ip of codeMisses.keys()) { const a = recentMisses(ip); if (a.length) codeMisses.set(ip, a); else codeMisses.delete(ip); } }, CODE_MISSES.window).unref();
+const codeMisses = perAddress(10 * 60_000, 60);
+// New ships too, so nobody can fill the harbour; a venue running a dozen tables stays well under it.
+const creates = perAddress(10 * 60_000, 30), MAX_ROOMS = 10_000;
 /** A blocked address still reaches a ship its own crew is already aboard, so the TV and late phones get in. */
 async function gated(ip: string | null, room: Stored | undefined) {
-  if (!ip || recentMisses(ip).length < CODE_MISSES.max) return false;
+  if (!ip || !codeMisses.full(ip)) return false;
   return !room || !(await io.in(room.code).fetchSockets()).some(s => (s.data as Seat).ip === ip);
 }
 
@@ -135,7 +149,7 @@ io.on('connection', socket => {
   // guessing room codes or tokens costs a socket its connection
   const miss = (msg: string): never => {
     const { ip } = seat(socket);
-    if (ip) codeMisses.set(ip, [...recentMisses(ip), Date.now()]);
+    if (ip) codeMisses.add(ip);
     if (++seat(socket).misses > MAX_MISSES) setTimeout(() => socket.disconnect(true), 10);
     throw new E.RuleError(msg);
   };
@@ -155,6 +169,9 @@ io.on('connection', socket => {
   const current = () => rooms.get(seat(socket).room) ?? (() => { throw new E.RuleError('Not aboard any ship.'); })();
 
   socket.on('create', handle(({ name }) => {
+    const { ip } = seat(socket);
+    if (rooms.size >= MAX_ROOMS || (ip && creates.full(ip))) throw new E.RuleError('The harbour is full. Wait a few minutes, then try again.');
+    if (ip) creates.add(ip);
     const room: Stored = { ...E.createRoom(newCode()), touched: Date.now() };
     const pid = randomUUID(), token = randomUUID();
     E.join(room, pid, token, name);
@@ -178,6 +195,8 @@ io.on('connection', socket => {
     let p: E.Player;
     try { p = E.reconnect(room, String(token)); } catch (e) { return miss((e as Error).message); }
     enter(room, p.id);
+    // the host may have gone while nobody was aboard to take over, e.g. across a restart
+    if (!room.players.find(q => q.id === room.host)?.connected) watchHost(room);
     return { room: room.code };
   }));
 
@@ -220,7 +239,7 @@ io.on('connection', socket => {
       case 'rematch': E.rematch(room, pid); break;
       case 'leave':
         if (room.game) throw new E.RuleError('Nobody leaves mid-voyage.');
-        E.drop(room, pid); socket.leave(room.code); Object.assign(socket.data, { room: '', pid: null }); break;
+        E.drop(room, pid); socket.leave(room.code); Object.assign(socket.data, { room: '', pid: null }); sink(room); break;
       default: throw new E.RuleError('Unknown order.');
     }
     E.breathe(room, before, BREATHE_MS, now);
@@ -237,7 +256,7 @@ io.on('connection', socket => {
     E.disconnect(room, pid);
     broadcast(room);
     if (room.host === pid) watchHost(room);
-    if (!room.game) setTimeout(() => { if (!room.players.find(p => p.id === pid)?.connected) { E.drop(room, pid); broadcast(room); } }, LOBBY_GRACE_MS);
+    if (!room.game) setTimeout(() => { if (!room.players.find(p => p.id === pid)?.connected) { E.drop(room, pid); broadcast(room); sink(room); } }, LOBBY_GRACE_MS);
   });
 });
 
