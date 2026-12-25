@@ -101,6 +101,13 @@ describe('setup', () => {
     expect(() => E.join(room, 'p5', 't5', 'Late')).toThrow(/sailed/);
     expect(() => E.configure(room, 'p0', { map: 'long' })).toThrow(/sailed/);
   });
+
+  it('refuses a chart named after an Object built-in', () => {
+    const room = E.createRoom('ABCD');
+    E.join(room, 'p0', 't0', 'S0');
+    for (const map of ['toString', '__proto__', 'constructor']) expect(() => E.configure(room, 'p0', { map: map as E.MapId })).toThrow(/Unknown chart/);
+    expect(room.settings.map).toBe('quick');
+  });
 });
 
 describe('secrets', () => {
@@ -561,6 +568,15 @@ describe('characters', () => {
     expect(() => E.ability(room, thief, thief, null, rng)).toThrow(/valid target/);
     E.ability(room, thief, id, null, rng);
     expect([g.ps[id].guns, g.ps[thief].guns]).toEqual([4, 4]);
+  });
+
+  it('a target named after an Object built-in is no drowned sailor', () => {
+    const { room, g } = ready(8);
+    const id = crew(g)[0];
+    g.ps[id].character = 'gravedigger';
+    for (const t of ['constructor', '__proto__', 'toString']) expect(() => E.ability(room, id, t, null, rng)).toThrow(/valid target/);
+    expect(g.ps[id].charRevealed).toBe(false);
+    expect(g.notes[id]).toEqual([]);
   });
 
   it('firebrand doubles, chaplain overturns', () => {

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { io as connect, type Socket } from 'socket.io-client';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { View } from '../shared/engine';
@@ -20,8 +20,8 @@ afterAll(() => { clients.forEach(c => c.close()); srv.io.close(); srv.server.clo
 class Device {
   s: Socket; v!: View; token = ''; room = '';
   private waiters: ((v: View) => void)[] = [];
-  constructor() {
-    this.s = connect(URL, { transports: ['websocket'], forceNew: true });
+  constructor(ip?: string) {
+    this.s = connect(URL, { transports: ['websocket'], forceNew: true, extraHeaders: ip ? { 'cf-connecting-ip': ip } : {} });
     clients.push(this.s);
     this.s.on('state', (v: View) => { this.v = v; this.waiters.splice(0).forEach(w => w(v)); });
   }
@@ -31,8 +31,8 @@ class Device {
   async until(f: (v: View) => boolean) { while (!this.v || !f(this.v)) await this.next(); return this.v; }
 }
 
-async function crew(n: number) {
-  const host = new Device();
+async function crew(n: number, ip?: string) {
+  const host = new Device(ip);
   const r = await host.call('create', { name: 'Host' });
   host.token = r.token; host.room = r.room;
   const all = [host];
@@ -50,6 +50,41 @@ describe('a ship over sockets', () => {
     const p = (await fetch(`${URL}/healthz`)).headers.get('permissions-policy');
     expect(p).toContain('microphone=(self)');
     expect(p).toContain('camera=(self)');
+  });
+
+  it('sends a strict CSP and no-sniff on every reply', async () => {
+    const h = (await fetch(`${URL}/healthz`)).headers;
+    expect(h.get('content-security-policy')).toMatch(/default-src 'self'.*frame-ancestors 'none'/);
+    expect(h.get('content-security-policy')).not.toContain('unsafe-inline');
+    expect(h.get('x-content-type-options')).toBe('nosniff');
+    expect(h.get('referrer-policy')).toBe('same-origin');
+  });
+
+  it.skipIf(!existsSync(join(import.meta.dirname, '../dist')))('a missing file is a 404, not the app page', async () => {
+    expect((await fetch(`${URL}/nope.png`)).status).toBe(404);
+    expect((await fetch(`${URL}/ABCD/tv`)).headers.get('content-type')).toContain('text/html');
+  });
+
+  it('wrong codes cost the address across reconnects, but never its own ship or a valid berth', async () => {
+    const ip = '203.0.113.7';
+    const all = await crew(2, ip);
+    const [host, mate] = all;
+    // a second ship this address has never boarded
+    const elsewhere = await new Device('198.51.100.1').call('create', { name: 'Other' });
+    for (let sent = 0; sent < 60;) {
+      const d = new Device(ip);
+      for (let i = 0; i < 8 && sent < 60; i++, sent++) expect(await d.call('watch', { room: 'QQQQ' })).toMatchObject({ error: /moored/ });
+      d.s.close();
+    }
+    const fresh = new Device(ip);
+    expect(await fresh.call('watch', { room: elsewhere.room })).toMatchObject({ error: /Too many wrong codes/ });
+    expect(await fresh.call('watch', { room: 'QQQQ' })).toMatchObject({ error: /Too many wrong codes/ });
+    // the crew's TV and a reloading phone still board
+    expect(await fresh.call('watch', { room: host.room })).toMatchObject({ ok: true });
+    mate.s.close();
+    expect(await new Device(ip).call('resume', { room: mate.room, token: mate.token })).toMatchObject({ ok: true });
+    // another address is untouched
+    expect(await new Device('198.51.100.2').call('watch', { room: elsewhere.room })).toMatchObject({ ok: true });
   });
 
   it('deals private roles, keeps the TV blind and lets only the right hands act', async () => {

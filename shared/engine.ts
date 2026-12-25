@@ -155,7 +155,7 @@ export function setReady(room: Room, pid: string, ready: unknown) { lobby(room);
 export function configure(room: Room, pid: string, s: Partial<Settings>) {
   isHost(room, pid); lobby(room);
   const next = { ...room.settings };
-  if (s.map !== undefined) next.map = s.map in MAPS ? s.map : fail('Unknown chart.');
+  if (s.map !== undefined) next.map = Object.hasOwn(MAPS, s.map) ? s.map : fail('Unknown chart.');
   if (s.seats !== undefined) {
     const n = Number(s.seats);
     if (!Number.isInteger(n) || n < MIN_PLAYERS || n > MAX_PLAYERS) fail(`Berths run from ${MIN_PLAYERS} to ${MAX_PLAYERS}.`);
@@ -630,7 +630,7 @@ export function ability(room: Room, pid: string, t: unknown, choice: unknown, rn
   if (!def.phases.includes(g.phase)) fail(`${def.name}: ${def.timing}`);
   const tgt = def.target === 'none' ? null : String(t ?? '');
   if (tgt !== null) {
-    const tp = g.ps[tgt];
+    const tp = Object.hasOwn(g.ps, tgt) ? g.ps[tgt] : null; // not 'constructor' or '__proto__'
     const ok = tgt !== pid && !!tp && (
       def.target === 'crew' ? tp.alive : def.target === 'armed-crew' ? tp.alive && tp.guns > 0 :
       def.target === 'silenced' ? tp.alive && tp.tongueless : !tp.alive);

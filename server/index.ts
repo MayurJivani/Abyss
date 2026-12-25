@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { randomUUID, randomInt } from 'node:crypto';
 import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { dirname, join, extname } from 'node:path';
 import { Server, type Socket } from 'socket.io';
 import * as E from '../shared/engine';
 import { clubRoutes } from './club';
@@ -44,7 +44,14 @@ const save = () => {
 const app = express();
 app.disable('x-powered-by');
 // Set here so Caddy's shared `?Permissions-Policy` (camera=(), microphone=()) stands aside: Knock needs the mic, Scan the camera.
-app.use((_q, s, next) => { s.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()'); next(); });
+app.use((_q, s, next) => {
+  s.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()');
+  // blob: in script-src: Knock loads its AudioWorklet from a Blob URL. data: images: the CSS paper textures.
+  s.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' blob:; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
+  s.setHeader('X-Content-Type-Options', 'nosniff');
+  s.setHeader('Referrer-Policy', 'same-origin'); // the room code is in the path
+  next();
+});
 const server = createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 8_000, cors: process.env.NODE_ENV === 'production' ? undefined : { origin: true } });
 
@@ -54,10 +61,10 @@ app.use(clubRoutes(createClubSso({ client: 'abyss', publicUrl: process.env.PUBLI
 const dist = join(root, 'dist');
 if (existsSync(dist)) {
   app.use(express.static(dist, { maxAge: '1h', index: false }));
-  app.get(/.*/, (_q, s) => s.sendFile(join(dist, 'index.html')));
+  app.get(/.*/, (q, s, next) => extname(q.path) ? next() : s.sendFile(join(dist, 'index.html')));
 }
 
-interface Seat { room: string; pid: string | null; hits: number[]; misses: number }
+interface Seat { room: string; pid: string | null; hits: number[]; misses: number; ip: string | null }
 const seat = (s: Socket) => s.data as Seat;
 
 /** Every device gets only its own view: secrets never go out on a room-wide emit. */
@@ -89,8 +96,29 @@ const clean = (v: unknown) => String(v ?? '').toUpperCase().replace(/[^A-Z]/g, '
 type Ack = (r: unknown) => void;
 const RATE = { window: 10_000, max: 40 }, MAX_MISSES = 8;
 
+/**
+ * The caller's address. Compose runs on the host network, so Caddy arrives from loopback and Cloudflare's
+ * header is trustworthy only then. A bare loopback (dev) says nothing, and grouping everyone under it would lock them all out.
+ */
+function clientIp(s: Socket) {
+  const raw = s.handshake.address;
+  if (raw === '127.0.0.1' || raw === '::1' || raw === '::ffff:127.0.0.1') return String(s.handshake.headers['cf-connecting-ip'] ?? '').trim() || null;
+  return raw || null;
+}
+
+// Wrong codes cost the address, across reconnects, generously: a whole party can share one public address.
+const CODE_MISSES = { window: 10 * 60_000, max: 60 };
+const codeMisses = new Map<string, number[]>();
+const recentMisses = (ip: string) => (codeMisses.get(ip) ?? []).filter(t => t > Date.now() - CODE_MISSES.window);
+setInterval(() => { for (const ip of codeMisses.keys()) { const a = recentMisses(ip); if (a.length) codeMisses.set(ip, a); else codeMisses.delete(ip); } }, CODE_MISSES.window).unref();
+/** A blocked address still reaches a ship its own crew is already aboard, so the TV and late phones get in. */
+async function gated(ip: string | null, room: Stored | undefined) {
+  if (!ip || recentMisses(ip).length < CODE_MISSES.max) return false;
+  return !room || !(await io.in(room.code).fetchSockets()).some(s => (s.data as Seat).ip === ip);
+}
+
 io.on('connection', socket => {
-  socket.data = { room: '', pid: null, hits: [], misses: 0 } satisfies Seat;
+  socket.data = { room: '', pid: null, hits: [], misses: 0, ip: clientIp(socket) } satisfies Seat;
 
   const handle = (fn: (p: any) => unknown) => async (payload: any, ack?: Ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
@@ -106,10 +134,16 @@ io.on('connection', socket => {
   };
   // guessing room codes or tokens costs a socket its connection
   const miss = (msg: string): never => {
+    const { ip } = seat(socket);
+    if (ip) codeMisses.set(ip, [...recentMisses(ip), Date.now()]);
     if (++seat(socket).misses > MAX_MISSES) setTimeout(() => socket.disconnect(true), 10);
     throw new E.RuleError(msg);
   };
-  const find = (code: unknown, msg: string) => rooms.get(clean(code)) ?? miss(msg);
+  const find = async (code: unknown, msg: string) => {
+    const room = rooms.get(clean(code));
+    if (await gated(seat(socket).ip, room)) throw new E.RuleError('Too many wrong codes from this network. Wait a few minutes, then try again.');
+    return room ?? miss(msg);
+  };
 
   const enter = (room: Stored, pid: string | null) => {
     const prev = seat(socket).room;
@@ -129,24 +163,26 @@ io.on('connection', socket => {
     return { room: room.code, token };
   }));
 
-  socket.on('join', handle(({ room: code, name }) => {
-    const room = find(code, 'No ship is moored under that code.');
+  socket.on('join', handle(async ({ room: code, name }) => {
+    const room = await find(code, 'No ship is moored under that code.');
     const pid = randomUUID(), token = randomUUID();
     E.join(room, pid, token, name);
     enter(room, pid);
     return { room: room.code, token };
   }));
 
-  socket.on('resume', handle(({ room: code, token }) => {
-    const room = find(code, 'That ship has sailed beyond reach.');
+  socket.on('resume', handle(async ({ room: code, token }) => {
+    // a valid berth token is no guess, so it boards even from a gated address
+    const known = rooms.get(clean(code));
+    const room = known?.players.some(p => p.token === String(token)) ? known : await find(code, 'That ship has sailed beyond reach.');
     let p: E.Player;
     try { p = E.reconnect(room, String(token)); } catch (e) { return miss((e as Error).message); }
     enter(room, p.id);
     return { room: room.code };
   }));
 
-  socket.on('watch', handle(({ room: code }) => {
-    const room = find(code, 'No ship is moored under that code.');
+  socket.on('watch', handle(async ({ room: code }) => {
+    const room = await find(code, 'No ship is moored under that code.');
     enter(room, null);
     return { room: room.code };
   }));
