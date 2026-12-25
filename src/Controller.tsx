@@ -110,7 +110,7 @@ function Deck({ v, online }: { v: View; online: boolean }) {
       )}
       <Sheet open={opts} onClose={() => setOpts(false)} title="Settings">
         <Prefs />
-        {!g && <button className="btn w-full mt-4" onClick={async () => { await act('leave'); go('/'); }}>Leave this ship</button>}
+        {!g && <button className="btn w-full mt-4" onClick={async () => { await act('leave'); localStorage.removeItem(`abyss:${v.room}`); go('/'); }}>Leave this ship</button>}
       </Sheet>
     </Shell>
   );
@@ -124,6 +124,19 @@ function useBuzz(v: View) {
 }
 
 // ---------- lobby ----------
+
+/** Sends the boarding link to a crewmate who is not in the room with the TV. */
+function Invite({ room }: { room: string }) {
+  const [said, setSaid] = useState('');
+  const url = `${location.origin}/${room}`;
+  const share = async () => {
+    try {
+      if (navigator.share) return void await navigator.share({ title: 'ABYSS', text: `Board ship ${room}`, url });
+      await navigator.clipboard.writeText(url); setSaid('Link copied.');
+    } catch (e) { if ((e as Error).name !== 'AbortError') setSaid(`Share failed. The code is ${room}.`); }
+  };
+  return <p className="flex items-center justify-between gap-3 mt-1"><button className="btn min-h-11 text-sm" onClick={() => void share()}>Invite a sailor</button><span role="status" className="text-sm text-mute">{said}</span></p>;
+}
 
 function Lobby({ v }: { v: View }) {
   const o = useOrder();
@@ -149,6 +162,7 @@ function Lobby({ v }: { v: View }) {
         <span className="label">{MAPS[v.settings.map].name} · {n} aboard</span>
         <p className="text-lg">{crewText(n)}</p>
         <p className="text-gold leading-tight">The TV never shows who is who. Your faction arrives on this phone only.</p>
+        <Invite room={v.room} />
       </section>
       {host ? (
         <section className="panel p-4 flex flex-col gap-4">
@@ -173,7 +187,7 @@ function Lobby({ v }: { v: View }) {
           <ul className="flex flex-col gap-2">
             {v.players.filter(p => p.id !== me.id).map(p => (
               <li key={p.id} className={`plate ${p.ready ? '' : 'opacity-80'} flex items-center gap-3 pl-2`}><Token p={p} className="w-8 h-8" /><span className="flex-1">{p.name} <span className={`text-sm ${p.ready ? 'text-[#7FE3A6]' : 'text-mute'}`}>{p.ready ? 'ready' : 'not ready'}</span></span>
-                <button className="text-sm underline text-mute min-h-11 px-2" onClick={() => o.send('kick', { target: p.id })}>Put ashore</button></li>
+                <button className="text-sm underline text-mute min-h-11 px-2" onClick={() => o.send('kick', { target: p.id })} aria-label={`Put ${p.name} ashore`}>Put ashore</button></li>
             ))}
           </ul>
           <button className="btn stamp" disabled={o.busy || n < MIN_PLAYERS || notReady.length > 0} onClick={() => o.send('start')}>

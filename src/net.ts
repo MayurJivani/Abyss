@@ -11,7 +11,9 @@ export const act = (type: string, p: object = {}) => call('act', { type, seq: la
 
 // The token is the only thing stored: no role, card or note ever touches browser storage.
 export const tokenFor = (room: string) => localStorage.getItem(`abyss:${room}`);
-export const saveToken = (room: string, t: string) => localStorage.setItem(`abyss:${room}`, t);
+export const saveToken = (room: string, t: string) => { localStorage.setItem(`abyss:${room}`, t); localStorage.setItem('abyss:last', room); };
+/** The ship this browser last boarded, while its berth is still held. */
+export const lastShip = () => { const r = localStorage.getItem('abyss:last'); return r && tokenFor(r) ? r : null; };
 export const go = (path: string) => { history.pushState(null, '', path); dispatchEvent(new PopStateEvent('popstate')); };
 
 export function usePath() {

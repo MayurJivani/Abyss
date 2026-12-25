@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { call, go, saveToken } from './net';
+import { call, go, lastShip, saveToken } from './net';
 import { Emblem, Wordmark, FactionSigil, HeroScene, CompassRose } from './art';
 import { FACTION, TUTORIAL } from './text';
 import { Divider, Heading, Prefs, Sheet } from './ui';
@@ -15,6 +15,7 @@ export function Landing() {
   const [busy, setBusy] = useState(false);
   const [opts, setOpts] = useState(false);
   const [scan, setScan] = useState(false);
+  const [last] = useState(lastShip);
   const board = (room: string) => { localStorage.setItem('abyss:name', name); go(`/${room}`); };
 
   const submit = async (e: React.FormEvent) => {
@@ -61,6 +62,7 @@ export function Landing() {
             className="panel p-5 sm:p-7 max-w-md w-full lg:justify-self-end">
             <Heading kicker="Ship's articles">Choose your course</Heading>
             <div className="flex flex-col gap-2.5 mt-5">
+              {last && <button className="btn btn-gold" onClick={() => go(`/${last}`)}>Return to ship {last}</button>}
               <button className={`btn stamp ${mode === 'create' ? '' : 'btn-solid'}`} onClick={() => setMode('create')} aria-pressed={mode === 'create'}>Captain a ship</button>
               <button className={`btn stamp ${mode === 'join' ? '' : 'btn-solid'}`} onClick={() => setMode('join')} aria-pressed={mode === 'join'}>Board a ship</button>
             </div>
