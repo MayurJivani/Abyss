@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { motion } from 'motion/react';
 import { call, go, lastShip, saveToken } from './net';
 import { Emblem, Wordmark, FactionSigil, HeroScene, CompassRose } from './art';
@@ -7,6 +7,8 @@ import { Divider, Heading, Prefs, Sheet } from './ui';
 import { KnockListen, QrScanner } from './join';
 import { ClubTicket } from './club';
 
+const Rules = lazy(() => import('./HowTo').then(m => ({ default: m.Rules })));
+
 export function Landing() {
   const [mode, setMode] = useState<'create' | 'join' | null>(null);
   const [name, setName] = useState(localStorage.getItem('abyss:name') ?? '');
@@ -14,6 +16,7 @@ export function Landing() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [opts, setOpts] = useState(false);
+  const [rules, setRules] = useState(false);
   const [scan, setScan] = useState(false);
   const [last] = useState(lastShip);
   const board = (room: string) => { localStorage.setItem('abyss:name', name); go(`/${room}`); };
@@ -116,6 +119,7 @@ export function Landing() {
             <h2 className="display text-4xl">How a watch goes</h2>
             <CompassRose className="w-full max-w-60 text-ink spin-slow mt-4 opacity-80" decorative />
             <p className="hand text-2xl text-blood -rotate-2">something lurks below</p>
+            <button className="btn btn-blood self-start" onClick={() => setRules(true)}>How to play: the full rules</button>
           </div>
           <ol className="flex flex-col gap-5 text-lg">{TUTORIAL.map((t, i) => (
             <li key={i} className="grid grid-cols-[2.5rem_1fr] gap-1">
@@ -132,6 +136,7 @@ export function Landing() {
         <p className="label w-full !normal-case !tracking-normal">Inspired by the mechanics of Feed the Kraken by Funtails. Fan adaptation with original art and characters, not affiliated.</p>
       </footer>
       <Sheet open={opts} onClose={() => setOpts(false)} title="Settings"><Prefs /></Sheet>
+      <Sheet open={rules} onClose={() => setRules(false)} title="How to play"><Suspense fallback={<p className="text-mute">Unrolling the rules</p>}><Rules /></Suspense></Sheet>
     </main>
   );
 }

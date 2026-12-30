@@ -8,7 +8,7 @@ import {
 
 export type Rng = () => number;
 export type Phase = 'lobby' | 'gathering' | 'appoint' | 'loyalty' | 'mutiny' | 'tiebreak' | 'navigate' | 'logbook' | 'emergency' | 'reveal' | 'resolve' | 'over';
-export const MUTINY_REVEAL_MS = 7_000, RITUAL_MS = 20_000;
+export const MUTINY_REVEAL_MS = 7_000, RITUAL_MS = 40_000;
 export const AVATARS = 12;
 
 export interface Player { id: string; token: string; name: string; avatar: number; ready: boolean; connected: boolean }

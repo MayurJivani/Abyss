@@ -95,9 +95,10 @@ export const CHARACTERS: CharacterDef[] = [
   {
     id: 'bilge_rat', name: 'Bilge Rat', epithet: 'Lives under the logbook',
     text: 'Secretly learn which card the Navigator sank this round.',
-    timing: 'After the final card is revealed, before the next round.', phases: ['resolve'], reusable: false, reveals: true, target: 'none',
-    allowed: ({ g }) => !!g.nav?.navDiscard,
-    apply: ({ g, me, note }) => note(me, { k: 'bilge', card: g.nav!.navDiscard! }),
+    timing: 'After the course is revealed, until the next team is announced.', phases: ['resolve', 'appoint'], reusable: false, reveals: true, target: 'none',
+    // a plain sail skips straight to the next appointment, so that watch counts too
+    allowed: ({ g }) => { const y = g.voyages.at(-1); return !!y?.navDiscard && (g.phase === 'resolve' || y.round === g.round - 1); },
+    apply: ({ g, me, note }) => note(me, { k: 'bilge', card: g.voyages.at(-1)!.navDiscard! }),
   },
   {
     id: 'helmsman', name: 'Helmsman', epithet: 'Trusts the wheel, not the officers',

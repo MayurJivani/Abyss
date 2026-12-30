@@ -88,7 +88,7 @@ async function move(p: Page, i: number): Promise<string | null> {
     await btn('Not yet').click();
   }
   if (await p.getByText('Appoint your officers').count()) {
-    const lt = p.getByRole('button', { name: 'Lieut.' }), nav = p.getByRole('button', { name: 'Nav.' });
+    const lt = p.getByRole('button', { name: / as Lieutenant$/ }), nav = p.getByRole('button', { name: / as Navigator$/ });
     const n = await lt.count();
     const ok: number[] = [];
     for (let k = 0; k < n; k++) if (await lt.nth(k).isEnabled()) ok.push(k);

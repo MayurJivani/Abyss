@@ -1,6 +1,7 @@
 import type { Event, Faction, Role, View, Ritual, CardAction } from '../shared/engine';
 import { CHARACTER } from '../shared/characters';
 import type { MapAction } from '../shared/maps';
+import { CREW } from '../shared/rules';
 
 export const FACTION: Record<Faction, { name: string; one: string; goal: string; color: string; ink: string; how: string }> = {
   sailor: { name: 'The Sailors', one: 'Sailor', goal: 'Bring the ship east to Bluewater Bay.', color: '#1E6FD0', ink: '#9FD0FF',
@@ -26,6 +27,13 @@ export const RITUAL: Record<Ritual, { name: string; text: string }> = {
   cultsearch: { name: 'Cult Cabin Search', text: 'The Cult Leader secretly learns the factions of this navigation team.' },
 };
 export const DIR = { red: 'West', blue: 'East', yellow: 'North' } as const;
+
+export function crewText(n: number) {
+  if (n < 5) return 'Five sailors are needed to sail.';
+  if (n === 5) return 'With five aboard: one Cult Leader, and either three Sailors and one Pirate or two of each. Nobody knows which crew was drawn.';
+  const c = CREW[Math.min(n, 11)];
+  return `${c.sailor} Sailors, ${c.pirate} Pirates, 1 Cult Leader${c.cultist ? ' and 1 Cultist' : ''}.`;
+}
 
 export const nameOf = (v: View, id: string | null | undefined) => v.players.find(p => p.id === id)?.name ?? 'someone';
 

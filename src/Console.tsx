@@ -2,24 +2,16 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { Event, View, Faction } from '../shared/engine';
 import { MAPS } from '../shared/maps';
-import { CREW } from '../shared/rules';
 import { CHARACTER } from '../shared/characters';
 import { useRoom } from './net';
 import { Board, Legend, ACTION_MEDAL } from './Board';
 import { BreatherBar, Card, Divider, Dossier, FactionTag, Heading, JoinQR, Logbook, Prefs, Sheet, Token, useCountdown, CARD_COLOR, CARD_INK } from './ui';
 import { Emblem, FactionSigil, Ritual as RitualArt, Wordmark, ActionIcon, Seal, Tentacles } from './art';
-import { FACTION, MAP_ACTION, RITUAL, ROLE_NAME, TUTORIAL, narrate, nameOf, roleFaction, DIR, CARD_NAME } from './text';
+import { FACTION, MAP_ACTION, RITUAL, ROLE_NAME, TUTORIAL, crewText, narrate, nameOf, roleFaction, DIR, CARD_NAME } from './text';
 import { sfx, startAmbience } from './sound';
 import { KnockAnnounce } from './join';
 
 type G = NonNullable<View['game']>;
-
-export function crewText(n: number) {
-  if (n < 5) return 'Five sailors are needed to sail.';
-  if (n === 5) return 'With five aboard: one Cult Leader, and either three Sailors and one Pirate or two of each. Nobody knows which crew was drawn.';
-  const c = CREW[Math.min(n, 11)];
-  return `${c.sailor} Sailors, ${c.pirate} Pirates, 1 Cult Leader${c.cultist ? ' and 1 Cultist' : ''}.`;
-}
 
 export function ConsoleScreen({ room }: { room: string }) {
   const { view, error, online } = useRoom(room, 'tv');
@@ -195,7 +187,7 @@ function Crew({ v, g }: { v: View; g: G }) {
 /** What the table is doing right now, in one panel. */
 function Now({ v, g }: { v: View; g: G }) {
   const n = (id: string | null | undefined) => nameOf(v, id);
-  const secs = useCountdown(g.mutiny?.until ?? g.pending?.until);
+  const secs = useCountdown(v.phase === 'mutiny' ? g.mutiny?.until : g.pending?.until);
   const last = g.log.at(-1);
   const body = g.hold ? (
     <div className="flex flex-col gap-4">

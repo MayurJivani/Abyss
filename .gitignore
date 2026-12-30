@@ -3,6 +3,7 @@ node_modules
 /data
 e2e/shots
 e2e/scene-shots
+e2e/look-shots
 core.*
 
 # Claude Code and local tooling

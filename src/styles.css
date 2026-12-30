@@ -48,7 +48,6 @@ body { margin: 0; min-height: 100dvh; }
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='36'%3E%3Cpath d='M0 18q15-9 30 0t30 0t30 0t30 0' fill='none' stroke='%23B8FFF6' stroke-opacity='.06' stroke-width='1.6'/%3E%3C/svg%3E"),
       linear-gradient(180deg, #0F4552, #0A2C36 40%, #061A21 75%, #030D11);
     background-size: auto, auto, auto, 120px 36px, auto;
-    background-attachment: fixed;
   }
   /* Dangerous waters: the deep closes in when the ship nears the Kraken. */
   .tar[data-danger="true"] {
@@ -251,6 +250,9 @@ body { margin: 0; min-height: 100dvh; }
 .glare { animation: glare 6s ease-in-out infinite; }
 @keyframes writhe { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
 .writhe { animation: writhe 5s ease-in-out infinite; transform-origin: 50% 100%; transform-box: fill-box; }
+
+/* Phones: a looping animation inside an SVG repaints the whole drawing every frame, so drawings hold still there. A whole SVG may still sway: that runs on the GPU. */
+@media (pointer: coarse) { svg .sway, svg .writhe, svg .glare, svg .drift { animation: none; } }
 
 html[data-contrast="high"] { --color-mute: #DDE6EA; }
 html[data-contrast="high"] .parchment, html[data-contrast="high"] .page { background-image: none; box-shadow: none; background-color: #F2E6CC; color: #000; }

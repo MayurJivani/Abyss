@@ -623,6 +623,19 @@ describe('characters', () => {
     expect(g.phase).toBe('reveal');
     expect(g.nav!.final!.id).toBe(999);
   });
+
+  it('bilge rat still learns the sunk card once a plain sail has moved on to the next appointment', () => {
+    const { room, g } = ready(7);
+    stack(g, [0, 1, 2, 3, 4, 5].map(k => card('blue', 'disarmed', 80 + k)));
+    sail(room);
+    const sunk = g.nav!.navDiscard!;
+    E.reveal(room, g.captain, rng, NOW);
+    expect(g.phase).toBe('appoint');
+    const rat = crew(g)[0];
+    g.ps[rat].character = 'bilge_rat';
+    E.ability(room, rat, null, null, rng);
+    expect(g.notes[rat].at(-1)).toEqual({ round: g.round, k: 'bilge', card: sunk });
+  });
 });
 
 describe('breathers', () => {

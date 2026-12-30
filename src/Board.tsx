@@ -1,9 +1,10 @@
-import { useId, useMemo, type ReactNode } from 'react';
+import { memo, useId, useMemo, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { MAPS, GOALS, type MapId, type Color, type Space } from '../shared/maps';
 import { ActionIcon, CompassRose, Cove, Bay, DrownedSkull, Harbour, Island, Kraken, SeaMonster, Ship, Waves, Wreck } from './art';
-import { CARD_COLOR } from './ui';
-import { MAP_ACTION } from './text';
+import { Arrow, CARD_COLOR, CARD_INK } from './ui';
+import { CARD_NAME, DIR, MAP_ACTION } from './text';
+import { deckFor } from '../shared/rules';
 import { reducedMotion } from './prefs';
 
 const S = 40, H = Math.sqrt(3) / 2 * S;
@@ -12,7 +13,10 @@ const xy = (c: number, r: number): [number, number] => [c * 1.5 * S, -r * H];
 const hex = (x: number, y: number, s = S - 2) => Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 3 * i; return `${(x + s * Math.cos(a)).toFixed(1)},${(y + s * Math.sin(a)).toFixed(1)}`; }).join(' ');
 /** Places an art component, which draws itself in its own viewBox, at a spot on the chart. */
 const At = ({ x, y, w, h, color, children }: { x: number; y: number; w: number; h: number; color?: string; children: ReactNode }) => <svg x={x} y={y} width={w} height={h} color={color} overflow="visible">{children}</svg>;
-const GOAL_FILL = { crimson: '#7E1E1A', bluewater: '#1C4A78', kraken: '#3E1238' } as const;
+// the Kraken's goal is a bright violet so the dark water just south of it never reads as a goal
+const GOAL_FILL = { crimson: '#7E1E1A', bluewater: '#1C4A78', kraken: '#8E2BD0' } as const;
+// ink blots as a cached image: an SVG filter here re-rasterised the whole chart on every frame on phones
+const BLOT = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><filter id="b"><feTurbulence type="fractalNoise" baseFrequency=".018" numOctaves="3" seed="7"/><feColorMatrix values="0 0 0 0 .06 0 0 0 0 .03 0 0 0 0 .02 0 0 0 -1.6 1.05"/></filter><rect width="600" height="600" filter="url(#b)"/></svg>')}`;
 /** Each map action gets its own badge colour. */
 export const ACTION_MEDAL = { cabin: 'medal-bronze', flog: 'medal-orange', tongue: 'medal-violet', feed: 'medal-blood' } as const;
 const ACTION_FILL = { cabin: '#F5B83D', flog: '#F47B20', tongue: '#9B3FD8', feed: '#E0342B' } as const;
@@ -36,7 +40,12 @@ export function shipAt(map: MapId, path: string[], lastColor?: Color): [number, 
   return xy(from.c + STEP[lastColor][0], from.r + STEP[lastColor][1]);
 }
 
-export function Board({ map, path, used, lastColor, className = '', showArrows = true }: { map: MapId; path: string[]; used: string[]; lastColor?: Color; className?: string; showArrows?: boolean }) {
+type BoardProps = { map: MapId; path: string[]; used: string[]; lastColor?: Color; className?: string; showArrows?: boolean };
+// every server update brings fresh arrays; redraw the chart only when the voyage itself moved
+export const Board = memo(Chart, (a, b) => a.map === b.map && a.lastColor === b.lastColor && a.className === b.className && a.showArrows === b.showArrows
+  && a.path.join() === b.path.join() && a.used.join() === b.used.join());
+
+function Chart({ map, path, used, lastColor, className = '', showArrows = true }: BoardProps) {
   const m = MAPS[map];
   const spaces = Object.values(m.spaces);
   const tiles = useMemo(() => coast(map), [map]);
@@ -60,7 +69,7 @@ export function Board({ map, path, used, lastColor, className = '', showArrows =
   const prev = pts.at(-2);
 
   return (
-    <svg viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`} className={`select-none ${className}`} role="img"
+    <svg viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`} className={`board select-none ${className}`} role="img"
       aria-label={`${m.name} chart. The ship is ${here ? `at sea, ${here.r} leagues north of the harbour` : 'at its destination'}.`}>
       <defs>
         <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><line x1="0" y1="0" x2="0" y2="6" stroke="#E6C98A" strokeWidth="1.2" opacity=".7" /></pattern>
@@ -72,13 +81,12 @@ export function Board({ map, path, used, lastColor, className = '', showArrows =
           <stop offset="0" stopColor="#120810" stopOpacity=".7" /><stop offset=".35" stopColor="#120810" stopOpacity=".2" /><stop offset=".6" stopColor="#120810" stopOpacity="0" />
         </linearGradient>
         <radialGradient id={uid + 'deep'} cx=".5" cy="0" r=".9">
-          <stop offset="0" stopColor="#2A0818" stopOpacity=".85" /><stop offset=".55" stopColor="#0A1424" stopOpacity=".5" /><stop offset="1" stopColor="#0A1424" stopOpacity="0" />
+          <stop offset="0" stopColor="#0A0E1E" stopOpacity=".85" /><stop offset=".55" stopColor="#0A1424" stopOpacity=".5" /><stop offset="1" stopColor="#0A1424" stopOpacity="0" />
         </radialGradient>
         {/* burnt, water-damaged edges */}
         <radialGradient id={uid + 'burn'} cx=".5" cy=".5" r=".72">
           <stop offset=".6" stopColor="#1A0E06" stopOpacity="0" /><stop offset=".9" stopColor="#1A0E06" stopOpacity=".45" /><stop offset="1" stopColor="#0A0503" stopOpacity=".8" />
         </radialGradient>
-        <filter id={uid + 'blot'}><feTurbulence type="fractalNoise" baseFrequency=".018" numOctaves="3" seed="7" /><feColorMatrix values="0 0 0 0 .06 0 0 0 0 .03 0 0 0 0 .02 0 0 0 -1.6 1.05" /></filter>
         <mask id={uid + 'draw'} maskUnits="userSpaceOnUse">
           <polyline points={pts.slice(0, -1).map(p => p.join(',')).join(' ')} stroke="#fff" strokeWidth="12" fill="none" />
           {prev && <motion.line key={path.length} x1={prev[0]} y1={prev[1]} x2={sx} y2={sy} stroke="#fff" strokeWidth="12" initial={{ pathLength: quick ? 1 : 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.6, ease: 'easeInOut' }} />}
@@ -91,7 +99,7 @@ export function Board({ map, path, used, lastColor, className = '', showArrows =
       <motion.rect x={minX} y={minY} width={maxX - minX} height={maxY - minY} fill={`url(#${uid}deep)`} initial={false} animate={{ opacity: Math.min(1, danger) }} transition={{ duration: quick ? 0 : 2 }} />
 
       {/* goal waters */}
-      {tiles.map(t => { const [x, y] = xy(t.c, t.r); return <polygon key={`${t.c},${t.r}`} points={hex(x, y)} fill={GOAL_FILL[t.goal]} opacity=".62" stroke="#0A0605" strokeOpacity=".5" strokeWidth="1.6" />; })}
+      {tiles.map(t => { const [x, y] = xy(t.c, t.r), k = t.goal === 'kraken'; return <polygon key={`${t.c},${t.r}`} points={hex(x, y)} fill={GOAL_FILL[t.goal]} opacity={k ? .8 : .62} stroke={k ? '#E0B8FF' : '#0A0605'} strokeOpacity={k ? .9 : .5} strokeWidth={k ? 2.5 : 1.6}><title>{`${GOAL_NAME[t.goal]}: the ${t.goal === 'crimson' ? 'Pirates' : t.goal === 'bluewater' ? 'Sailors' : 'Cult'} win if the ship sails in.`}</title></polygon>; })}
 
       {/* the three destinations, drawn at the edges of the chart */}
       <g color="#1E120C">
@@ -118,7 +126,7 @@ export function Board({ map, path, used, lastColor, className = '', showArrows =
         <text x={eastX + S * 2} y={-H * 9 - S * .35} textAnchor="middle" className="hand" fontSize="16" fill="#A8C8E0" transform={`rotate(6 ${eastX + S * 2} ${-H * 9})`}>home &amp; harbour</text>
       </g>
       {/* ink blots, water stains and burnt edges over everything but the pieces in play */}
-      <rect x={minX} y={minY} width={maxX - minX} height={maxY - minY} filter={`url(#${uid}blot)`} opacity=".35" pointerEvents="none" />
+      <image href={BLOT} x={minX} y={minY} width={maxX - minX} height={maxY - minY} preserveAspectRatio="none" opacity=".35" pointerEvents="none" />
       <rect x={minX} y={minY} width={maxX - minX} height={maxY - minY} fill={`url(#${uid}burn)`} pointerEvents="none" />
 
       {/* the supply line of the long voyage */}
@@ -148,7 +156,7 @@ export function Board({ map, path, used, lastColor, className = '', showArrows =
         );
       })}
 
-      <motion.g initial={false} animate={{ x: sx, y: sy }} transition={quick ? { duration: 0 } : { type: 'spring', stiffness: 30, damping: 14 }}>
+      <motion.g initial={false} animate={{ x: sx, y: sy }} transition={{ duration: quick ? 0 : 1.6, ease: 'easeInOut' }}>
         <circle r={S * .7} fill="#FFF7E6" opacity=".85" />
         <circle r={S * .7} fill="none" stroke="#F5B83D" strokeWidth="3" />
         <g className="sway"><At x={-S * .62} y={-S * .7} w={S * 1.24} h={S * 1.24} color="#8A4513"><Ship sail="#EAD6A8" decorative /></At></g>
@@ -159,11 +167,11 @@ export function Board({ map, path, used, lastColor, className = '', showArrows =
 
 function Hex({ s, used }: { s: Space; used: boolean }) {
   const [x, y] = xy(s.c, s.r);
-  const fill = s.terrain === 'reach' ? 'rgb(40 6 22 / .5)' : s.terrain === 'harbour' ? 'rgb(234 214 168 / .45)' : s.terrain === 'shallows' ? 'rgb(120 170 160 / .12)' : 'rgb(255 255 255 / .02)';
+  const fill = s.terrain === 'reach' ? 'rgb(6 22 28 / .3)' : s.terrain === 'harbour' ? 'rgb(234 214 168 / .45)' : s.terrain === 'shallows' ? 'rgb(120 170 160 / .12)' : 'rgb(255 255 255 / .02)';
   const a = s.action;
   return (
     <g>
-      <title>{a ? `${MAP_ACTION[a].name}${used ? ' (spent)' : ''}` : s.terrain === 'reach' ? 'Kraken\'s Reach' : 'Open sea'}</title>
+      <title>{a ? `${MAP_ACTION[a].name}${used ? ' (spent)' : ''}` : s.terrain === 'reach' ? 'Kraken\'s Reach: open sea, not a goal' : 'Open sea'}</title>
       <polygon points={hex(x, y)} fill={fill} stroke="#EAD6A8" strokeOpacity=".45" strokeWidth="1.4" strokeDasharray="4 3" />
       {s.terrain === 'shallows' && <polygon points={hex(x, y, S - 8)} fill="url(#hatch)" />}
       {a && (
@@ -178,6 +186,43 @@ function Hex({ s, used }: { s: Space; used: boolean }) {
         </g>
       )}
     </g>
+  );
+}
+
+/** What each coloured edge of the chart means. */
+export const GoalLegend = () => (
+  <ul className="flex flex-col gap-2 text-sm" aria-label="Goal waters">
+    {(['kraken', 'crimson', 'bluewater'] as const).map(k => (
+      <li key={k} className="flex items-start gap-2">
+        <svg viewBox="-20 -18 40 36" className="w-8 h-8 shrink-0" aria-hidden><polygon points={hex(0, 0, 17)} fill={GOAL_FILL[k]} stroke={k === 'kraken' ? '#E0B8FF' : '#EAD6A8'} strokeWidth="2" /></svg>
+        <span><b className="display">{GOAL_NAME[k]}.</b> Sail onto a {k === 'kraken' ? 'bright violet' : k === 'crimson' ? 'red' : 'blue'} hex and the {k === 'kraken' ? 'Cult wins' : k === 'crimson' ? 'Pirates win' : 'Sailors win'}.{k === 'kraken' ? ' The dark water just south of it is open sea.' : ''}</span>
+      </li>
+    ))}
+  </ul>
+);
+
+/** The whole navigation deck by direction. Its make-up is public; what is left in it is not. */
+export function DeckCounts({ map, deck, discard }: { map: MapId; deck: number; discard: number }) {
+  const [open, setOpen] = useState(false);
+  const cards = deckFor(map);
+  return (
+    <section className="flex flex-col gap-2">
+      <button className={`btn min-h-11 text-sm ${open ? 'btn-solid' : ''}`} aria-expanded={open} onClick={() => setOpen(o => !o)}>{open ? 'Hide' : 'Show'} the deck: {cards.length} cards</button>
+      {open && (
+        <div className="plate p-3 flex flex-col gap-2 text-sm">
+          {(['yellow', 'red', 'blue'] as const).map(c => {
+            const of = cards.filter(x => x.color === c), acts = [...new Set(of.map(x => x.action))];
+            return (
+              <p key={c} className="flex items-start gap-2">
+                <span className="w-5 h-7 rounded-[2px] shrink-0 grid place-items-center" style={{ background: CARD_COLOR[c], color: CARD_INK[c] }}><Arrow color={c} className="w-3" /></span>
+                <span><b className="display text-base">{of.length} {DIR[c]}</b> <span className="text-mute">to {c === 'yellow' ? 'the Kraken' : c === 'red' ? 'Crimson Cove' : 'Bluewater Bay'}: {acts.map(a => `${of.filter(x => x.action === a).length} ${CARD_NAME[a]}`).join(', ')}</span></span>
+              </p>
+            );
+          })}
+          <p className="label">In the deck {deck} · sunk in the Deep Sea {discard}</p>
+        </div>
+      )}
+    </section>
   );
 }
 
