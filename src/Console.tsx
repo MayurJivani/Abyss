@@ -116,7 +116,7 @@ function Voyage({ v, g, onOpts }: { v: View; g: G; onOpts: () => void }) {
       <Crew v={v} g={g} />
       <section className="relative min-h-0 p-5 flex flex-col">
         <motion.div initial={{ scaleY: .2, opacity: 0 }} animate={{ scaleY: 1, opacity: 1 }} transition={{ duration: .9, ease: [.2, .8, .2, 1] }}
-          className="parchment folds rounded-[2px] flex-1 min-h-0 grid place-items-center overflow-hidden origin-top ring-2 ring-trim ring-offset-4 ring-offset-black/60">
+          className="parchment folds rounded-[2px] flex-1 min-h-0 grid [grid-template:100%/100%] overflow-hidden origin-top ring-2 ring-trim ring-offset-4 ring-offset-black/60">
           <Board map={g.map} path={g.path} used={g.used} lastColor={lastSail?.card.color} className="h-full w-full p-3" />
         </motion.div>
         <Overlays v={v} g={g} />
@@ -379,7 +379,7 @@ function Reckoning({ v, g, lastColor }: { v: View; g: G; lastColor?: 'red' | 'bl
             <p className="text-2xl text-bone/90 mt-2">{g.result!.reason}</p>
           </div>
         </motion.div>
-        <div className="parchment folds rounded-[2px] flex-1 min-h-0 grid place-items-center overflow-hidden ring-2 ring-trim ring-offset-4 ring-offset-black/60">
+        <div className="parchment folds rounded-[2px] flex-1 min-h-0 grid [grid-template:100%/100%] overflow-hidden ring-2 ring-trim ring-offset-4 ring-offset-black/60">
           <Board map={g.map} path={g.path} used={g.used} lastColor={lastColor} showArrows={false} className="h-full w-full p-2" />
         </div>
       </section>

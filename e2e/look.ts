@@ -58,6 +58,8 @@ try {
   const lp = await phone('CONV', lead); await snap(lp, 'conversion', false); await snap(lp, 'conversion-full');
   const nort = await phone('NORT', g('NORT').order.find(id => id !== g('NORT').captain && g('NORT').ps[id].alive)!);
   await snap(nort, 'north-orders'); await nort.getByRole('navigation').getByRole('button', { name: /^chart/i }).click(); await nort.waitForTimeout(600); await snap(nort, 'north-chart');
+  const tv = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+  await tv.goto(`${URL}/NORT/tv`); await tv.waitForTimeout(2500); await snap(tv, 'north-tv', false);
   const withChar = g('APPT').order.find(id => g('APPT').ps[id].alive && g('APPT').ps[id].character && !g('APPT').ps[id].charRevealed && id !== g('APPT').captain);
   if (withChar) { const c = await phone('APPT', withChar); await snap(c, `ability-${g('APPT').ps[withChar].character}`); }
   const land = await (await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })).newPage();
