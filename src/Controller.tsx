@@ -344,7 +344,7 @@ function Phase({ v, g, s, o }: { v: View; g: G; s: S; o: O }) {
   switch (v.phase) {
     case 'appoint': return cap ? <Appoint v={v} s={s} o={o} /> : <Wait title={`${n(g.captain)} is choosing officers`} text="Argue for the crew you trust." />;
     case 'loyalty': return cap ? <Wait title="They are deciding your fate" text="The Captain never votes on their own mutiny." /> : <Guns v={v} g={g} s={s} o={o} />;
-    case 'mutiny': return <Wait title={g.mutiny?.result?.success ? 'Mutiny!' : 'The crew holds'} text={`${g.mutiny?.result?.total} guns of ${g.threshold}. Watch the TV.${secs ? ` ${secs}s` : ''}`} />;
+    case 'mutiny': return <><Wait title={g.mutiny?.result?.success && !g.mutiny.overturned ? 'Mutiny!' : 'The crew holds'} text={`${g.mutiny?.result?.total} guns of ${g.threshold}.${secs ? ` ${secs}s` : ''}`} /><Ballot v={v} g={g} /></>;
     case 'tiebreak': return g.tie!.chooser === me ? (
       <Pick title="A tie for command" text="These mutineers tied for most guns. Strike one out; the last one standing takes command." ids={g.tie!.tied} v={v} onPick={id => o.send('tie', { target: id })} busy={o.busy} />
     ) : <Wait title="A tie for command" text={`${g.tie!.tied.map(n).join(', ')} tied for most guns. ${n(g.tie!.chooser)} strikes one out.`} />;
@@ -360,6 +360,25 @@ function Phase({ v, g, s, o }: { v: View; g: G; s: S; o: O }) {
     case 'resolve': return <Resolve v={v} g={g} s={s} o={o} secs={secs} />;
     default: return <Wait title="The ship sails on" text="" />;
   }
+}
+
+/** Who held how many guns, as on the TV; the secret-ballot house rule leaves only the total. */
+function Ballot({ v, g }: { v: View; g: G }) {
+  const m = g.mutiny, commits = m?.result?.commits;
+  if (!m || !commits) return m?.result ? <p className="text-center text-mute -mt-2">Secret ballot: nobody sees who fired.</p> : null;
+  return (
+    <ul className="flex flex-col gap-1.5 -mt-2" aria-label="Guns in each fist">
+      {v.players.filter(p => m.voted.includes(p.id)).sort((a, b) => (commits[b.id] ?? 0) - (commits[a.id] ?? 0)).map(p => {
+        const k = commits[p.id] ?? 0;
+        return (
+          <li key={p.id} className="plate flex items-center gap-3 px-2 py-1.5">
+            <Token p={p} className="w-8 h-8" /><span className="display text-lg flex-1 min-w-0 truncate">{p.name}</span>
+            <span className={`min-w-10 h-10 px-1.5 rounded-full grid place-items-center display text-xl tnum medal ${k ? 'medal-blood' : 'medal-bone'}`} aria-label={`${k} gun${k === 1 ? '' : 's'}`}>{k}{m.doubled.includes(p.id) ? '×2' : ''}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 function Breather({ v, g, o }: { v: View; g: G; o: O }) {
