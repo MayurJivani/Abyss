@@ -7,6 +7,10 @@ services:
     restart: unless-stopped
     user: "1000:1000"
     command: ["node_modules/.bin/tsx", "server/index.ts"]
+    # CLUB_COOKIE_SECRET lives here (chmod 600); without it a restart signs everyone out of Club rejoin
+    env_file:
+      - path: /etc/apps/abyss.env
+        required: false
     environment:
       NODE_ENV: "production"
       PORT: "4511"
