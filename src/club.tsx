@@ -1,5 +1,5 @@
-/** Set by /auth/club/callback; the Club account is optional. */
-const club = ((): { sub: string; name: string } | null => {
+/** Set by /auth/club/callback; the Club account is optional. The Club id sits in an httpOnly cookie the page cannot read. */
+const club = ((): { name: string } | null => {
   try {
     return JSON.parse(decodeURIComponent(document.cookie.match(/(?:^|; )abyss_club=([^;]*)/)?.[1] ?? ''));
   } catch {

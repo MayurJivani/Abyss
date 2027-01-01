@@ -3,7 +3,7 @@ import express from 'express';
 import type { Server } from 'node:http';
 import { generateKeyPairSync, sign, randomUUID } from 'node:crypto';
 import { createClubSso, STATE_COOKIE } from './club-sso.js';
-import { clubRoutes, CLUB_COOKIE } from './club';
+import { clubRoutes, clubSub, signSub, CLUB_COOKIE, CLUB_ID_COOKIE } from './club';
 
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
 const CLUB = 'https://club.test';
@@ -42,14 +42,34 @@ async function start(ret = '') {
 }
 
 describe('club sign-in', () => {
-  it('hands the Club name and sub to the page on a good callback', async () => {
+  it('gives the page only the name; the sub goes in a signed httpOnly cookie', async () => {
     const { state } = await start();
     const res = await get(`/auth/club/callback?state=${state}&token=${token({ nonce: state })}`, `${STATE_COOKIE}=${state}`);
     expect(res.headers.get('location')).toBe('/?club=ok');
     const set = res.headers.getSetCookie();
     expect(set.some(c => c.startsWith(`${STATE_COOKIE}=;`))).toBe(true);
     const mine = set.find(c => c.startsWith(CLUB_COOKIE + '='))!;
-    expect(JSON.parse(decodeURIComponent(mine.split(';')[0].slice(CLUB_COOKIE.length + 1)))).toEqual({ sub: 'u-1', name: 'Anne' });
+    expect(JSON.parse(decodeURIComponent(mine.split(';')[0].slice(CLUB_COOKIE.length + 1)))).toEqual({ name: 'Anne' });
+    expect(mine).not.toMatch(/HttpOnly/);
+    const id = set.find(c => c.startsWith(CLUB_ID_COOKIE + '='))!;
+    expect(id).toMatch(/HttpOnly/);
+    expect(clubSub(id.split(';')[0])).toBe('u-1');
+  });
+
+  it('trusts no unsigned, forged or page-readable Club id', () => {
+    const b = (s: string) => Buffer.from(s).toString('base64url');
+    const good = signSub('u-1'), other = signSub('u-2');
+    expect(clubSub(`${CLUB_ID_COOKIE}=${good}`)).toBe('u-1');
+    for (const c of [
+      `${CLUB_COOKIE}=${encodeURIComponent(JSON.stringify({ sub: 'u-1', name: 'Anne' }))}`,
+      `${CLUB_ID_COOKIE}=${b('u-1')}`,
+      `${CLUB_ID_COOKIE}=${encodeURIComponent(JSON.stringify({ sub: 'u-1' }))}`,
+      `${CLUB_ID_COOKIE}=${b('u-1')}.${other.split('.')[1]}`,
+      `${CLUB_ID_COOKIE}=${good.slice(0, -1)}${good.endsWith('A') ? 'B' : 'A'}`,
+      `${CLUB_ID_COOKIE}=${good}.x`,
+      `${CLUB_ID_COOKIE}=%E0%A4%A`,
+      '',
+    ]) expect(clubSub(c)).toBeNull();
   });
 
   it('returns to the ship link it started from, never off-site', async () => {

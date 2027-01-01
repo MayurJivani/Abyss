@@ -11,7 +11,7 @@ export type Phase = 'lobby' | 'gathering' | 'appoint' | 'loyalty' | 'mutiny' | '
 export const MUTINY_REVEAL_MS = 7_000, RITUAL_MS = 40_000;
 export const AVATARS = 12;
 
-export interface Player { id: string; token: string; name: string; avatar: number; ready: boolean; connected: boolean }
+export interface Player { id: string; token: string; name: string; avatar: number; ready: boolean; connected: boolean; club?: string }
 export interface Settings { map: MapId; seats: number; tutorial: boolean; characters: boolean; secretBallot: boolean; quickContinue: boolean }
 
 export interface Hand { // one player's game state
@@ -108,13 +108,23 @@ const game = (room: Room) => room.game ?? fail('The voyage has not begun.');
 const isHost = (room: Room, pid: string) => room.host === pid || fail('Only the host can do that.');
 const lobby = (room: Room) => (!room.game || fail('The ship has already sailed.'));
 
+const cleanName = (raw: unknown) => String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, 16);
+const named = (room: Room, name: string) => room.players.find(p => p.name.toLowerCase() === name.toLowerCase());
+
+/** A dropped berth under this name, which a new device may ask the host for. Never taken on the name alone. */
+export const claimable = (room: Room, rawName: unknown) => { const p = named(room, cleanName(rawName)); return p && !p.connected ? p : null; };
+
+/** Hands a berth to a new device; the new token locks the old one out. */
+export function reseat(room: Room, pid: string, token: string): Player {
+  const p = player(room, pid);
+  p.token = token; p.connected = true;
+  return p;
+}
+
 export function join(room: Room, id: string, token: string, rawName: unknown): Player {
-  const name = String(rawName ?? '').replace(/\s+/g, ' ').trim().slice(0, 16);
+  const name = cleanName(rawName);
   if (!name) fail('Give yourself a name, sailor.');
-  const same = room.players.find(p => p.name.toLowerCase() === name.toLowerCase());
-  // a new browser or phone takes back an empty berth by its name; the new token locks the old device out
-  if (same && !same.connected) { same.token = token; same.connected = true; return same; }
-  if (same) fail('Someone aboard already goes by that name.');
+  if (named(room, name)) fail('Someone aboard already goes by that name.');
   if (room.game) fail('This ship has sailed. To rejoin, board with the exact name you sailed under.');
   if (room.players.length >= room.settings.seats) fail('Every berth is taken.');
   const taken = new Set(room.players.map(p => p.avatar));
@@ -710,6 +720,7 @@ export interface PublicSailor {
 export interface View {
   room: string; seq: number; host: string | null; settings: Settings; me: string | null; phase: Phase;
   players: PublicSailor[];
+  claims?: { seat: string; name: string }[]; // new devices asking for a dropped berth; the server adds these for the host only
   game: null | {
     map: MapId; n: number; round: number; captain: string; lieutenant: string | null; navigator: string | null; barred: string[];
     ship: string; path: string[]; used: string[]; deck: number; discard: number; supply: number;

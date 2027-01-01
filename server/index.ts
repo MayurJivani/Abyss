@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, extname } from 'node:path';
 import { Server, type Socket } from 'socket.io';
 import * as E from '../shared/engine';
-import { clubRoutes } from './club';
+import { clubRoutes, clubSub } from './club';
 import { createClubSso } from './club-sso.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -16,6 +16,7 @@ const PORT = Number(process.env.PORT ?? 4511);
 const LOBBY_GRACE_MS = Number(process.env.LOBBY_GRACE_MS ?? 30_000);
 const HOST_GRACE_MS = Number(process.env.HOST_GRACE_MS ?? 45_000);
 const BREATHE_MS = Number(process.env.BREATHE_MS ?? 6_000);
+const CLAIM_MS = Number(process.env.CLAIM_MS ?? 120_000);
 const ROOM_TTL_MS = 12 * 3600_000;
 // Secrets come from a CSPRNG so nobody can predict a deal from earlier ones.
 const rng: E.Rng = () => randomInt(0, 2 ** 48 - 1) / (2 ** 48 - 1);
@@ -73,7 +74,30 @@ async function broadcast(room: Stored) {
   room.seq++;
   save();
   arm(room);
-  for (const s of await io.in(room.code).fetchSockets()) s.emit('state', E.view(room, (s.data as Seat).pid));
+  await send(room);
+}
+
+/** A new device asking for a dropped berth by name. It sees nothing of the ship until the host allows it. */
+interface Claim { code: string; seat: string; asker: Socket; yes: (r: object) => void; no: (e: Error) => void; timer: NodeJS.Timeout }
+const claims = new Map<string, Claim>(); // by seat id: one request per berth
+function settle(c: Claim, answer: object | string) {
+  if (claims.get(c.seat) !== c) return;
+  claims.delete(c.seat); clearTimeout(c.timer);
+  if (typeof answer === 'string') c.no(new E.RuleError(answer)); else c.yes(answer);
+}
+
+/** Views without a seq bump; the host's view carries the open requests, so a new host inherits them. */
+async function send(room: Stored) {
+  const open = [...claims.values()].filter(c => c.code === room.code);
+  for (const c of open) {
+    const p = room.players.find(p => p.id === c.seat);
+    if (!p || p.connected) settle(c, 'That berth is no longer free.'); // back aboard, kicked or dropped
+  }
+  const asks = open.filter(c => claims.has(c.seat)).map(c => ({ seat: c.seat, name: room.players.find(p => p.id === c.seat)!.name }));
+  for (const s of await io.in(room.code).fetchSockets()) {
+    const pid = (s.data as Seat).pid, v = E.view(room, pid);
+    s.emit('state', pid && pid === room.host && asks.length ? { ...v, claims: asks } : v);
+  }
 }
 
 const timers = new Map<string, NodeJS.Timeout>();
@@ -97,6 +121,13 @@ function sink(room: Stored) {
   rooms.delete(room.code);
   clearTimeout(timers.get(room.code)); clearTimeout(hostTimers.get(room.code));
   save();
+}
+
+function board(s: Socket, room: Stored, pid: string | null) {
+  const prev = seat(s).room;
+  if (prev && prev !== room.code) s.leave(prev);
+  Object.assign(s.data, { room: room.code, pid });
+  s.join(room.code);
 }
 
 const newCode = () => { let c; do c = E.roomCode(rng); while (rooms.has(c)); return c; };
@@ -159,13 +190,7 @@ io.on('connection', socket => {
     return room ?? miss(msg);
   };
 
-  const enter = (room: Stored, pid: string | null) => {
-    const prev = seat(socket).room;
-    if (prev && prev !== room.code) socket.leave(prev);
-    Object.assign(socket.data, { room: room.code, pid });
-    socket.join(room.code);
-    broadcast(room);
-  };
+  const enter = (room: Stored, pid: string | null) => { board(socket, room, pid); broadcast(room); };
   const current = () => rooms.get(seat(socket).room) ?? (() => { throw new E.RuleError('Not aboard any ship.'); })();
 
   socket.on('create', handle(({ name }) => {
@@ -174,7 +199,7 @@ io.on('connection', socket => {
     if (ip) creates.add(ip);
     const room: Stored = { ...E.createRoom(newCode()), touched: Date.now() };
     const pid = randomUUID(), token = randomUUID();
-    E.join(room, pid, token, name);
+    E.join(room, pid, token, name).club = clubSub(socket.handshake.headers.cookie) ?? undefined;
     rooms.set(room.code, room);
     enter(room, pid);
     return { room: room.code, token };
@@ -182,11 +207,29 @@ io.on('connection', socket => {
 
   socket.on('join', handle(async ({ room: code, name }) => {
     const room = await find(code, 'No ship is moored under that code.');
-    const token = randomUUID();
+    const token = randomUUID(), sub = clubSub(socket.handshake.headers.cookie);
+    // a Club account this server verified takes its own dark berth back without asking
+    const mine = sub ? room.players.find(p => !p.connected && p.club === sub) : undefined;
+    if (mine) { E.reseat(room, mine.id, token); enter(room, mine.id); return { room: room.code, token }; }
+    const dark = E.claimable(room, name);
+    if (dark) return ask(room, dark);
     const p = E.join(room, randomUUID(), token, name);
+    if (sub) p.club = sub;
     enter(room, p.id);
     return { room: room.code, token };
   }));
+
+  /** A name alone never takes a berth: the host decides, and the answer is this join's reply. */
+  const ask = (room: Stored, p: E.Player) => {
+    if (!room.players.some(q => q.connected)) throw new E.RuleError('Nobody aboard can let you back in. Use the device you boarded with.');
+    if (claims.has(p.id)) throw new E.RuleError('Someone already asked for that berth. Wait for the host.');
+    return new Promise<object>((yes, no) => {
+      const c: Claim = { code: room.code, seat: p.id, asker: socket, yes, no, timer: setTimeout(() => { settle(c, 'Nobody answered. Ask again, or use the device you boarded with.'); send(room); }, CLAIM_MS) };
+      claims.set(p.id, c);
+      socket.emit('claiming');
+      send(room);
+    });
+  };
 
   socket.on('resume', handle(async ({ room: code, token }) => {
     // a valid berth token is no guess, so it boards even from a gated address
@@ -211,6 +254,19 @@ io.on('connection', socket => {
     const pid = seat(socket).pid ?? (() => { throw new E.RuleError('The chart table is read-only.'); })();
     // Continue is idempotent, so crewmates tapping together must not trip the stale-order check
     if (type === 'continue') { E.carryOn(room, pid); broadcast(room); return {}; }
+    if (type === 'claim') {
+      if (room.host !== pid) throw new E.RuleError('Only the host can do that.');
+      const c = claims.get(String(a.seat));
+      if (!c || c.code !== room.code) throw new E.RuleError('That request has gone.');
+      if (a.allow !== true) { settle(c, 'The host kept that berth closed.'); send(room); return {}; }
+      // a fresh token for the new device; the dropped device's token dies with it
+      const token = randomUUID();
+      E.reseat(room, c.seat, token);
+      board(c.asker, room, c.seat);
+      settle(c, { room: room.code, token });
+      broadcast(room);
+      return {};
+    }
     // a stale or replayed order was meant for a table that has since moved on
     if (seq !== undefined && seq !== room.seq) throw new E.RuleError('The deck moved before your order arrived. Look again.');
     const now = Date.now();
@@ -248,6 +304,7 @@ io.on('connection', socket => {
   }));
 
   socket.on('disconnect', async () => {
+    for (const c of claims.values()) if (c.asker === socket) { settle(c, 'Gone.'); const r = rooms.get(c.code); if (r) send(r); }
     const { room: code, pid } = seat(socket);
     const room = rooms.get(code);
     if (!room || !pid) return;

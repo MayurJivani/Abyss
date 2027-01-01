@@ -102,14 +102,17 @@ describe('setup', () => {
     expect(() => E.configure(room, 'p0', { map: 'long' })).toThrow(/sailed/);
   });
 
-  it('a sailor whose device went dark takes back the berth by name, and the old token stops working', () => {
+  it('a name alone never takes a dark berth; reseating it locks the old token out', () => {
     const room = E.createRoom('ABCD');
     for (let i = 0; i < 5; i++) E.join(room, `p${i}`, `t${i}`, `S${i}`);
     room.players.forEach(p => E.setReady(room, p.id, true));
     E.start(room, 'p0', rng);
-    expect(() => E.join(room, 'x', 'new', 's2')).toThrow(/already goes by/);
+    expect(E.claimable(room, 's2')).toBeNull();
     E.disconnect(room, 'p2');
-    expect(E.join(room, 'x', 'new', 's2').id).toBe('p2');
+    expect(() => E.join(room, 'x', 'new', 's2')).toThrow(/already goes by/);
+    expect(room.players.find(p => p.id === 'p2')!.connected).toBe(false);
+    expect(E.claimable(room, ' s2 ')!.id).toBe('p2');
+    E.reseat(room, 'p2', 'new');
     expect(room.players).toHaveLength(5);
     expect(() => E.reconnect(room, 't2')).toThrow(/not recognised/);
     expect(E.reconnect(room, 'new').id).toBe('p2');

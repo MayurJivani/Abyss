@@ -4,7 +4,7 @@ import { AVATARS, type NoteEntry, type View } from '../shared/engine';
 import { MAPS, type MapId } from '../shared/maps';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../shared/rules';
 import { CHARACTER } from '../shared/characters';
-import { act, go, useRoom } from './net';
+import { act, go, socket, useRoom } from './net';
 import { Avatar, CharacterArt, CompassRose, Emblem, FactionSigil, Ritual as RitualArt, Kraken, Seal } from './art';
 import { BreatherBar, Card, Divider, FactionTag, Heading, Logbook, Prefs, Sheet, Token, useCountdown, CARD_COLOR } from './ui';
 import { Board, DeckCounts } from './Board';
@@ -29,11 +29,13 @@ function Boarding({ room, error, join }: { room: string; error: string | null; j
   const [name, setName] = useState(localStorage.getItem('abyss:name') ?? '');
   const [err, setErr] = useState(error);
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => { const f = () => setAsking(true); socket.on('claiming', f); return () => { socket.off('claiming', f); }; }, []);
   return (
     <Shell>
       <form className="flex-1 flex flex-col justify-center gap-6 p-5" onSubmit={async e => {
         e.preventDefault(); setBusy(true); localStorage.setItem('abyss:name', name);
-        const r = await join(name); setBusy(false); if (r.error) setErr(r.error);
+        setErr(null); const r = await join(name); setBusy(false); setAsking(false); if (r.error) setErr(r.error);
       }}>
         <Emblem className="w-28 text-bone self-center sway" />
         <div className="panel p-5 flex flex-col gap-5">
@@ -41,8 +43,8 @@ function Boarding({ room, error, join }: { room: string; error: string | null; j
           <label className="flex flex-col gap-1.5"><span className="label">Your name aboard</span>
             <input className="field" value={name} onChange={e => setName(e.target.value)} maxLength={16} autoComplete="nickname" autoFocus placeholder="sign here" /></label>
           {err && <p role="alert" className="warn">{err}</p>}
-          <button className="btn stamp" disabled={busy || !name.trim()}>{busy ? 'Climbing aboard' : 'Climb aboard'}</button>
-          <p className="text-sm text-mute -mt-2">New phone or browser? Sign the exact name you sailed under to take back your berth.</p>
+          <button className="btn stamp" disabled={busy || !name.trim()}>{asking ? 'Waiting for the host' : busy ? 'Climbing aboard' : 'Climb aboard'}</button>
+          <p role="status" className="text-sm text-mute -mt-2">{asking ? 'Your berth is empty. The host must let you back in.' : 'New phone or browser? Sign the exact name you sailed under and the host lets you back into your berth.'}</p>
         </div>
         <ClubTicket join />
         <button type="button" className="btn" onClick={() => go('/')}>Back to the docks</button>
@@ -109,6 +111,7 @@ function Deck({ v, online }: { v: View; online: boolean }) {
             <span className="key text-gold text-base">Open</span>
           </motion.button>
         )}
+        {v.claims?.map(c => <ClaimPrompt key={c.seat} {...c} />)}
         <AnimatePresence mode="wait">
           <motion.div key={!g || !s ? 'lobby' : tab} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: .18 }}>
             {!g || !s ? <Lobby v={v} /> : tab === 'orders' ? <Orders v={v} g={g} s={s} /> : tab === 'secrets' ? <Secrets v={v} g={g} s={s} hi={marked} /> : tab === 'chart' ? <Chart v={v} g={g} /> : <Rules map={g.map} crew={v.players.length} />}
@@ -132,6 +135,22 @@ function Deck({ v, online }: { v: View; online: boolean }) {
         {!g && <button className="btn w-full mt-4" onClick={async () => { await act('leave'); localStorage.removeItem(`abyss:${v.room}`); go('/'); }}>Leave this ship</button>}
       </Sheet>
     </Shell>
+  );
+}
+
+/** The host lets a new device back into a dropped berth, or not. */
+function ClaimPrompt({ seat, name }: { seat: string; name: string }) {
+  const o = useOrder();
+  return (
+    <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} role="alertdialog" aria-labelledby={`claim-${seat}`} className="plate plate-lit flex flex-col gap-2 px-3 py-2.5 mb-4">
+      <span id={`claim-${seat}`} className="display text-xl leading-tight">{name} wants their seat back</span>
+      <span className="text-sm text-mute">A new phone asks for this berth. Allow it only if it is really them.</span>
+      <div className="grid grid-cols-2 gap-2">
+        <button className="btn btn-gold" disabled={o.busy} onClick={() => void o.send('claim', { seat, allow: true })}>Allow</button>
+        <button className="btn" disabled={o.busy} onClick={() => void o.send('claim', { seat, allow: false })}>Deny</button>
+      </div>
+      {o.err && <p role="alert" className="warn text-sm">{o.err}</p>}
+    </motion.div>
   );
 }
 

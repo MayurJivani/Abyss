@@ -4,12 +4,14 @@ import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { View } from '../shared/engine';
+import { signSub, CLUB_COOKIE, CLUB_ID_COOKIE } from './club';
 
 process.env.PORT = '4599';
 process.env.ABYSS_DATA = mkdtempSync(join(tmpdir(), 'abyss-'));
 process.env.LOBBY_GRACE_MS = '200';
 process.env.HOST_GRACE_MS = '200';
 process.env.BREATHE_MS = '0';
+process.env.CLAIM_MS = '1500';
 const URL = 'http://localhost:4599';
 
 let srv: typeof import('./index');
@@ -20,8 +22,8 @@ afterAll(() => { clients.forEach(c => c.close()); srv.io.close(); srv.server.clo
 class Device {
   s: Socket; v!: View; token = ''; room = '';
   private waiters: ((v: View) => void)[] = [];
-  constructor(ip?: string) {
-    this.s = connect(URL, { transports: ['websocket'], forceNew: true, extraHeaders: ip ? { 'cf-connecting-ip': ip } : {} });
+  constructor(ip?: string, cookie?: string) {
+    this.s = connect(URL, { transports: ['websocket'], forceNew: true, extraHeaders: { ...(ip ? { 'cf-connecting-ip': ip } : {}), ...(cookie ? { cookie } : {}) } });
     clients.push(this.s);
     this.s.on('state', (v: View) => { this.v = v; this.waiters.splice(0).forEach(w => w(v)); });
   }
@@ -186,6 +188,115 @@ describe('a ship over sockets', () => {
     for (let i = 0; i < 12 && prowler.s.connected; i++) await Promise.race([prowler.call('watch', { room: 'ZZZZ' }), new Promise(r => setTimeout(r, 100))]);
     await kicked;
     expect(prowler.s.connected).toBe(false);
+  });
+
+  /** A started voyage with one sailor's phone gone dark. */
+  async function dark(n = 5, who = 2) {
+    const all = await crew(n);
+    await all[0].act('start');
+    const before = await all[who].until(v => !!v.secret);
+    all[who].s.close();
+    const watcher = all.find((_, i) => i !== who && i !== 0) ?? all[0];
+    await watcher.until(v => v.players.find(p => p.id === before.me)!.connected === false);
+    return { all, before, name: `Mate ${who}` };
+  }
+
+  it('a name on a new device only asks; Allow hands over the same secrets and kills the old token', async () => {
+    const { all, before, name } = await dark();
+    const [host] = all;
+    const asker = new Device();
+    let asked = false; asker.s.on('claiming', () => { asked = true; });
+    const reply = asker.call('join', { room: host.room, name: name.toUpperCase() });
+    const v = await host.until(v => !!v.claims?.length);
+    expect(v.claims).toEqual([{ seat: before.me, name }]);
+    expect(asked).toBe(true);
+    expect(asker.v).toBeUndefined(); // nothing of the ship, let alone the hand, before approval
+    expect(all[1].v.claims).toBeUndefined(); // only the host sees the request
+    expect(await new Device().call('join', { room: host.room, name })).toMatchObject({ error: /already asked/ });
+    expect(await all[1].act('claim', { seat: before.me, allow: true })).toMatchObject({ error: /host/ });
+    expect(await host.act('claim', { seat: before.me, allow: true })).toEqual({ ok: true });
+    const r = await reply;
+    expect(r).toMatchObject({ ok: true, room: host.room });
+    expect(r.token).not.toBe(all[2].token);
+    const mine = await asker.until(v => v.me === before.me && !!v.secret);
+    expect(mine.secret).toEqual(before.secret);
+    expect((await host.until(v => !v.claims)).players.find(p => p.id === before.me)!.connected).toBe(true);
+    expect(await new Device().call('resume', { room: host.room, token: all[2].token })).toMatchObject({ error: /not recognised/ });
+    asker.s.close();
+    await host.until(v => !v.players.find(p => p.id === before.me)!.connected);
+    const back = new Device();
+    expect(await back.call('resume', { room: host.room, token: r.token })).toMatchObject({ ok: true });
+    expect((await back.until(v => !!v.secret)).me).toBe(before.me);
+  });
+
+  it('Deny, silence and the seat coming back each end the request without a seat', async () => {
+    const { all, before, name } = await dark();
+    const [host] = all;
+    const seated = () => host.v.players.find(p => p.id === before.me)!.connected;
+
+    const denied = new Device(), r1 = denied.call('join', { room: host.room, name });
+    await host.until(v => !!v.claims?.length);
+    expect(await host.act('claim', { seat: before.me, allow: false })).toEqual({ ok: true });
+    expect(await r1).toMatchObject({ error: /kept that berth closed/ });
+    await host.until(v => !v.claims);
+    expect(seated()).toBe(false);
+
+    const slow = new Device(), r2 = slow.call('join', { room: host.room, name });
+    await host.until(v => !!v.claims?.length);
+    expect(await r2).toMatchObject({ error: /Nobody answered/ });
+    await host.until(v => !v.claims);
+    expect(seated()).toBe(false);
+    expect(slow.v).toBeUndefined();
+
+    const late = new Device(), r3 = late.call('join', { room: host.room, name });
+    await host.until(v => !!v.claims?.length);
+    expect(await new Device().call('resume', { room: host.room, token: all[2].token })).toMatchObject({ ok: true });
+    expect(await r3).toMatchObject({ error: /no longer free/ });
+    await host.until(v => !v.claims);
+    expect(late.v).toBeUndefined();
+  });
+
+  it('a dropped host is asked for through whoever hosts next; with nobody aboard the name is refused', async () => {
+    const { all, before } = await dark(5, 0);
+    const r = new Device().call('join', { room: all[1].room, name: 'Host' });
+    const next = await Promise.race(all.slice(1).map(d => d.until(v => !!v.claims?.length).then(() => d)));
+    expect(next.v.host).toBe(next.v.me);
+    expect(next.v.claims).toEqual([{ seat: before.me, name: 'Host' }]);
+    expect(await next.act('claim', { seat: before.me, allow: false })).toEqual({ ok: true });
+    expect(await r).toMatchObject({ error: /closed/ });
+
+    for (const d of all) d.s.close();
+    await new Promise(r => setTimeout(r, 100));
+    expect(await new Device().call('join', { room: all[1].room, name: 'Host' })).toMatchObject({ error: /Nobody aboard/ });
+    expect(await new Device().call('resume', { room: all[1].room, token: all[1].token })).toMatchObject({ ok: true }); // a token still works
+  });
+
+  it('a server-signed Club id takes its dark berth back silently; an unsigned one does not', async () => {
+    const signed = `${CLUB_ID_COOKIE}=${signSub('u-club')}`;
+    const all = await crew(4);
+    const mine = new Device(undefined, signed);
+    const j = await mine.call('join', { room: all[0].room, name: 'Clubber' });
+    expect(await mine.act('ready', { ready: true })).toEqual({ ok: true });
+    await all[0].act('start');
+    const before = await mine.until(v => !!v.secret);
+    mine.s.close();
+    await all[0].until(v => !v.players.find(p => p.id === before.me)!.connected);
+
+    const forged = [
+      `${CLUB_ID_COOKIE}=${Buffer.from('u-club').toString('base64url')}`,
+      `${CLUB_COOKIE}=${encodeURIComponent(JSON.stringify({ sub: 'u-club', name: 'Clubber' }))}`,
+      `${CLUB_ID_COOKIE}=${signSub('u-club').slice(0, -1)}${signSub('u-club').endsWith('A') ? 'B' : 'A'}`,
+    ];
+    for (const cookie of forged) expect(await new Device(undefined, cookie).call('join', { room: all[0].room, name: 'Someone' })).toMatchObject({ error: /sailed/ });
+
+    const phone = new Device(undefined, signed);
+    const r = await phone.call('join', { room: all[0].room, name: 'Anything' });
+    expect(r).toMatchObject({ ok: true, room: all[0].room });
+    expect(r.token).not.toBe(j.token);
+    expect((await phone.until(v => v.me === before.me && !!v.secret)).secret).toEqual(before.secret);
+    expect(await new Device().call('resume', { room: all[0].room, token: j.token })).toMatchObject({ error: /not recognised/ });
+    // a connected seat is never taken, not even by its own Club id
+    expect(await new Device(undefined, signed).call('join', { room: all[0].room, name: 'Clubber' })).toMatchObject({ error: /already goes by/ });
   });
 
   it('frees a lobby berth after the grace period and passes the host on', async () => {
