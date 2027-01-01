@@ -18,15 +18,23 @@ export const FactionTag = ({ f, label, className = '' }: { f: Faction; label?: s
   </span>
 );
 
+/** Where a tapped card goes: red and stamped to the Deep Sea, or lit gold and kept. */
+export type Fate = 'sink' | 'keep';
+const FATE_STYLE = {
+  sink: 'ring-4 ring-[#E0342B] shadow-[0_0_22px_#E0342B] translate-y-2 rotate-[3deg] grayscale-[.5] brightness-75',
+  keep: 'ring-4 ring-gold shadow-[0_0_22px_#F2C66D] -translate-y-1.5 rotate-[-1.5deg]',
+} as const;
+
 /** A navigation card. Direction is written and drawn, not just coloured. */
-export function Card({ card, hidden, small, selected, onClick, label }: { card?: NavCard | null; hidden?: boolean; small?: boolean; selected?: boolean; onClick?: () => void; label?: string }) {
+export function Card({ card, hidden, small, fate, onClick, label }: { card?: NavCard | null; hidden?: boolean; small?: boolean; fate?: Fate; onClick?: () => void; label?: string }) {
   const w = small ? 'w-16 h-24' : 'w-[30vw] max-w-40 aspect-[2/3]';
   const body = !card || hidden ? (
     <div className={`${w} card-back rounded-md grid place-items-center`} aria-label={label ?? 'Face-down card'}>
       <div className="w-[70%] h-[80%] rotate-45 scale-75 border border-trim/50 grid place-items-center"><FactionSigil faction="cult" className="w-1/2 -rotate-45 opacity-70" decorative /></div>
     </div>
   ) : (
-    <div className={`${w} parchment rounded-md flex flex-col overflow-hidden ${selected ? 'ring-4 ring-gold shadow-[0_0_22px_#F2C66D] -translate-y-1.5 rotate-[-1.5deg]' : ''} transition-transform`} aria-label={`${DIR[card.color]}, ${CARD_NAME[card.action]}`}>
+    <div className={`${w} parchment relative rounded-md flex flex-col overflow-hidden ${fate ? FATE_STYLE[fate] : ''} transition-all`} aria-label={`${DIR[card.color]}, ${CARD_NAME[card.action]}${fate === 'sink' ? ', to sink' : fate === 'keep' ? ', to keep' : ''}`}>
+      {fate === 'sink' && <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 -rotate-[20deg] z-10 text-center display text-2xl tracking-[.2em] text-[#FFE3DE] bg-[#B3261E]/90 border-y-2 border-[#FFE3DE]/70 py-0.5 pointer-events-none">SINK</span>}
       <div className="flex items-center justify-between px-2 py-1" style={{ background: CARD_COLOR[card.color], color: CARD_INK[card.color] }}>
         <span className={`display ${small ? 'text-[11px]' : 'text-base'}`}>{DIR[card.color].toUpperCase()}</span>
         <Arrow color={card.color} className={small ? 'w-3' : 'w-5'} />
@@ -36,7 +44,7 @@ export function Card({ card, hidden, small, selected, onClick, label }: { card?:
     </div>
   );
   if (!onClick) return body;
-  return <motion.button type="button" whileTap={{ scale: .96 }} onClick={onClick} aria-pressed={selected} className="rounded-md">{body}</motion.button>;
+  return <motion.button type="button" whileTap={{ scale: .96 }} onClick={onClick} aria-pressed={fate === 'sink'} className="rounded-md">{body}</motion.button>;
 }
 
 export const Arrow = ({ color, className = '' }: { color: 'red' | 'blue' | 'yellow'; className?: string }) => (
@@ -50,7 +58,7 @@ export const Arrow = ({ color, className = '' }: { color: 'red' | 'blue' | 'yell
  * Every screen uses it, and each passes only what that screen is allowed to see.
  */
 export function Logbook({ slots, title, note, children, className = '' }: {
-  slots: { card?: NavCard | null; hidden?: boolean; caption?: string; selected?: boolean; onClick?: () => void }[];
+  slots: { card?: NavCard | null; hidden?: boolean; caption?: string; fate?: Fate; onClick?: () => void }[];
   title?: string; note?: string; children?: ReactNode; className?: string;
 }) {
   return (
@@ -64,9 +72,9 @@ export function Logbook({ slots, title, note, children, className = '' }: {
       <div className="mt-3 flex justify-around gap-4">
         {slots.map((s, i) => (
           <div key={i} className="flex flex-col items-center gap-1.5">
-            {s.card || s.hidden ? <Card card={s.card} hidden={s.hidden} selected={s.selected} onClick={s.onClick} small={!s.onClick} />
+            {s.card || s.hidden ? <Card card={s.card} hidden={s.hidden} fate={s.fate} onClick={s.onClick} small={!s.onClick} />
               : <div className="w-16 h-24 rounded-md border-2 border-dashed border-brown/50 grid place-items-center hand text-brown text-lg">empty</div>}
-            {s.caption && <span className="hand text-xl text-brown leading-none">{s.caption}</span>}
+            {s.caption && <span className={`hand text-xl leading-none mt-1 ${s.fate === 'sink' ? 'text-[#B3261E] font-bold' : s.fate === 'keep' ? 'text-[#2F6B2A] font-bold' : 'text-brown'}`}>{s.caption}</span>}
           </div>
         ))}
       </div>

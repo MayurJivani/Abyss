@@ -102,6 +102,19 @@ describe('setup', () => {
     expect(() => E.configure(room, 'p0', { map: 'long' })).toThrow(/sailed/);
   });
 
+  it('a sailor whose device went dark takes back the berth by name, and the old token stops working', () => {
+    const room = E.createRoom('ABCD');
+    for (let i = 0; i < 5; i++) E.join(room, `p${i}`, `t${i}`, `S${i}`);
+    room.players.forEach(p => E.setReady(room, p.id, true));
+    E.start(room, 'p0', rng);
+    expect(() => E.join(room, 'x', 'new', 's2')).toThrow(/already goes by/);
+    E.disconnect(room, 'p2');
+    expect(E.join(room, 'x', 'new', 's2').id).toBe('p2');
+    expect(room.players).toHaveLength(5);
+    expect(() => E.reconnect(room, 't2')).toThrow(/not recognised/);
+    expect(E.reconnect(room, 'new').id).toBe('p2');
+  });
+
   it('refuses a chart named after an Object built-in', () => {
     const room = E.createRoom('ABCD');
     E.join(room, 'p0', 't0', 'S0');

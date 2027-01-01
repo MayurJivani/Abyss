@@ -111,9 +111,12 @@ const lobby = (room: Room) => (!room.game || fail('The ship has already sailed.'
 export function join(room: Room, id: string, token: string, rawName: unknown): Player {
   const name = String(rawName ?? '').replace(/\s+/g, ' ').trim().slice(0, 16);
   if (!name) fail('Give yourself a name, sailor.');
-  if (room.game) fail('This ship has sailed. Rejoin from the device you boarded with.');
+  const same = room.players.find(p => p.name.toLowerCase() === name.toLowerCase());
+  // a new browser or phone takes back an empty berth by its name; the new token locks the old device out
+  if (same && !same.connected) { same.token = token; same.connected = true; return same; }
+  if (same) fail('Someone aboard already goes by that name.');
+  if (room.game) fail('This ship has sailed. To rejoin, board with the exact name you sailed under.');
   if (room.players.length >= room.settings.seats) fail('Every berth is taken.');
-  if (room.players.some(p => p.name.toLowerCase() === name.toLowerCase())) fail('Someone aboard already goes by that name.');
   const taken = new Set(room.players.map(p => p.avatar));
   const p: Player = { id, token, name, avatar: [...Array(AVATARS).keys()].find(a => !taken.has(a)) ?? 0, ready: false, connected: true };
   room.players.push(p);

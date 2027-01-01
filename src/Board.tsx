@@ -1,5 +1,5 @@
-import { memo, useId, useMemo, useState, type ReactNode } from 'react';
-import { motion } from 'motion/react';
+import { memo, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { animate, motion } from 'motion/react';
 import { MAPS, GOALS, type MapId, type Color, type Space } from '../shared/maps';
 import { ActionIcon, CompassRose, Cove, Bay, DrownedSkull, FactionSigil, Harbour, Island, Kraken, SeaMonster, Ship, Waves, Wreck } from './art';
 import { Arrow, CARD_COLOR, CARD_INK } from './ui';
@@ -200,6 +200,15 @@ function Pieces({ map, path, lastColor, showArrows }: { map: MapId; path: string
   const [sx, sy] = pts.at(-1)!, prev = pts.at(-2);
   const trail = pts.map(p => p.join(',')).join(' ');
   const move = quick ? 0 : 1.6;
+  // the ship moves by its SVG transform attribute: a CSS transform on an SVG element lagged off its hex on TV browsers
+  const ship = useRef<SVGGElement>(null), at = useRef<[number, number]>([sx, sy]);
+  useEffect(() => {
+    const [fx, fy] = at.current;
+    const put = (t: number) => { at.current = [fx + (sx - fx) * t, fy + (sy - fy) * t]; ship.current?.setAttribute('transform', `translate(${at.current[0]} ${at.current[1]})`); };
+    if (!move) return put(1);
+    const a = animate(0, 1, { duration: move, ease: 'easeInOut', onUpdate: put, onComplete: () => put(1) });
+    return () => a.stop();
+  }, [sx, sy, move]);
   return (
     <>
       <defs>
@@ -235,14 +244,14 @@ function Pieces({ map, path, lastColor, showArrows }: { map: MapId; path: string
         );
       })}
 
-      <motion.g initial={false} animate={{ x: sx, y: sy }} transition={{ duration: move, ease: 'easeInOut' }}>
+      <g ref={ship} transform={`translate(${at.current[0]} ${at.current[1]})`}>
         {/* a ring of water spreads once where the ship lands */}
         {!quick && path.length > 1 && <motion.circle key={path.length} r={S * .7} fill="none" stroke="#FFF7E6" strokeWidth="3" initial={{ scale: 1, opacity: 0 }} animate={{ scale: [1, 2.2], opacity: [.8, 0] }} transition={{ delay: move - .1, duration: 1.1, ease: 'easeOut' }} />}
         {here && <polygon points={hex(0, 0, S - 3)} fill="none" stroke="#F5B83D" strokeWidth="3" strokeOpacity=".9" />}
         <circle r={S * .7} fill="#FFF7E6" opacity=".9" />
         <circle r={S * .7} fill="none" stroke="#F5B83D" strokeWidth="3" />
         <g className="sway"><At x={-S * .62} y={-S * .7} w={S * 1.24} h={S * 1.24} color="#8A4513"><Ship sail="#EAD6A8" decorative /></At></g>
-      </motion.g>
+      </g>
     </>
   );
 }

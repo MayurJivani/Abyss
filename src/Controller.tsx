@@ -42,6 +42,7 @@ function Boarding({ room, error, join }: { room: string; error: string | null; j
             <input className="field" value={name} onChange={e => setName(e.target.value)} maxLength={16} autoComplete="nickname" autoFocus placeholder="sign here" /></label>
           {err && <p role="alert" className="warn">{err}</p>}
           <button className="btn stamp" disabled={busy || !name.trim()}>{busy ? 'Climbing aboard' : 'Climb aboard'}</button>
+          <p className="text-sm text-mute -mt-2">New phone or browser? Sign the exact name you sailed under to take back your berth.</p>
         </div>
         <ClubTicket join />
         <button type="button" className="btn" onClick={() => go('/')}>Back to the docks</button>
@@ -74,6 +75,16 @@ function Deck({ v, online }: { v: View; online: boolean }) {
   const me = v.players.find(p => p.id === v.me);
   const g = v.game, s = v.secret;
   useBuzz(v);
+  // unread secrets: every note raises the same neutral notice, so a glance at the phone reveals nothing
+  const seenKey = `abyss:${v.room}:seen`, notes = s?.notes.length ?? 0;
+  const [seen, setSeen] = useState(() => { const k = localStorage.getItem(seenKey); return k === null ? notes : +k; });
+  const fresh = Math.max(0, notes - seen);
+  const [marked, setMarked] = useState(0); // how many notes to mark new while the Secrets tab is open
+  useEffect(() => {
+    if (tab === 'secrets') setMarked(m => m + fresh); else setMarked(0);
+    if (tab === 'secrets' || notes < seen) { setSeen(notes); localStorage.setItem(seenKey, String(notes)); }
+    else if (notes > seen) navigator.vibrate?.([40, 30, 40]);
+  }, [tab, notes]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { window.scrollTo({ top: 0 }); }, [v.phase]);
   if (!me) return <Shell><p className="p-6">You are no longer aboard.</p><button className="btn m-6" onClick={() => go('/')}>Back</button></Shell>;
   return (
@@ -90,9 +101,17 @@ function Deck({ v, online }: { v: View; online: boolean }) {
       </header>
       {/* the page itself scrolls: an inner scroll box here broke every sticky confirm button */}
       <div className="flex-1 p-3 pb-28 sm:p-4 sm:pb-28">
+        {g && s?.acked && fresh > 0 && tab !== 'secrets' && (
+          <motion.button initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} onClick={() => setTab('secrets')}
+            className="plate plate-lit w-full flex items-center gap-3 px-3 py-2.5 mb-4 text-left" aria-live="polite">
+            <Seal className="w-9 shrink-0" decorative />
+            <span className="flex-1"><span className="display text-xl block leading-tight">Something new in your Secrets</span><span className="text-sm text-mute">Shield the screen, then read it.</span></span>
+            <span className="key text-gold text-base">Open</span>
+          </motion.button>
+        )}
         <AnimatePresence mode="wait">
           <motion.div key={!g || !s ? 'lobby' : tab} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: .18 }}>
-            {!g || !s ? <Lobby v={v} /> : tab === 'orders' ? <Orders v={v} g={g} s={s} /> : tab === 'secrets' ? <Secrets v={v} g={g} s={s} /> : tab === 'chart' ? <Chart v={v} g={g} /> : <Rules map={g.map} crew={v.players.length} />}
+            {!g || !s ? <Lobby v={v} /> : tab === 'orders' ? <Orders v={v} g={g} s={s} /> : tab === 'secrets' ? <Secrets v={v} g={g} s={s} hi={marked} /> : tab === 'chart' ? <Chart v={v} g={g} /> : <Rules map={g.map} crew={v.players.length} />}
           </motion.div>
         </AnimatePresence>
       </div>
@@ -103,6 +122,7 @@ function Deck({ v, online }: { v: View; online: boolean }) {
               {tab === t && <motion.span layoutId="tab" className="absolute inset-x-3 inset-y-2 rounded-sm bg-gradient-to-b from-gold/20 to-transparent border-t-2 border-gold" />}
               {tab === t && <span className="absolute top-[-6px] left-1/2 -ml-[5px] w-2.5 h-2.5 rotate-45 bg-gold border border-outline" aria-hidden />}
               {t}{t === 'orders' && g.awaiting.includes(me.id) && tab !== 'orders' && <span className="absolute top-3 right-4 w-2.5 h-2.5 rounded-full bg-blood ring-2 ring-[#F2A39B]" aria-label="Orders waiting" />}
+              {t === 'secrets' && fresh > 0 && tab !== 'secrets' && <span className="absolute top-2.5 right-3 min-w-5 h-5 px-1 rounded-full bg-gold text-outline text-xs font-bold grid place-items-center font-sans" aria-label={`${fresh} new`}>{fresh}</span>}
             </button>
           ))}
         </nav>
@@ -245,16 +265,17 @@ function Gathering({ v, s }: { v: View; s: S }) {
   return (
     <div className="flex flex-col gap-5">
       <Heading kicker="for your eyes only" className="text-center [&>svg]:mx-auto">Your secret</Heading>
-      <p className="text-center text-mute">Shield the screen, then press and hold the seal.</p>
-      <button className="relative select-none touch-none rounded-sm min-h-[420px]"
-        onPointerDown={() => { setOpen(true); setSeen(true); sfx.card(); }} onPointerUp={() => setOpen(false)} onPointerLeave={() => setOpen(false)} onContextMenu={e => e.preventDefault()}
+      <p className="text-center text-mute">Shield the screen, then press and hold the seal.{s.character ? ' Your character card is below it.' : ''}</p>
+      {/* kept short so a swipe beside or below it still scrolls to the character card */}
+      <button className="relative select-none touch-none rounded-sm min-h-[260px] mx-auto w-full max-w-xs"
+        onPointerDown={() => { setOpen(true); setSeen(true); sfx.card(); }} onPointerUp={() => setOpen(false)} onPointerLeave={() => setOpen(false)} onPointerCancel={() => setOpen(false)} onContextMenu={e => e.preventDefault()}
         onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { setOpen(o => !o); setSeen(true); } }} aria-label="Hold to reveal your faction">
         <AnimatePresence mode="wait">
           {open ? <motion.div key="in" initial={{ rotateY: 90 }} animate={{ rotateY: 0 }} exit={{ rotateY: 90 }} transition={{ duration: .25 }}><RoleCard s={s} v={v} /></motion.div>
             : <motion.div key="out" initial={{ rotateY: -90 }} animate={{ rotateY: 0 }} exit={{ rotateY: -90 }} transition={{ duration: .25 }}
-              className="parchment rounded-sm min-h-[420px] grid place-items-center relative overflow-hidden">
+              className="parchment rounded-sm min-h-[260px] grid place-items-center relative overflow-hidden">
               <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 w-full h-full" aria-hidden><path d="M0 0L50 52L100 0" fill="none" stroke="#7A5C45" strokeOpacity=".5" strokeWidth=".6" /><path d="M0 100L42 48M100 100L58 48" stroke="#7A5C45" strokeOpacity=".3" strokeWidth=".4" /></svg>
-              <div className="relative flex flex-col items-center gap-3"><Seal className="w-36 drop-shadow-lg" decorative /><span className="display text-2xl text-ink flex items-center gap-2"><span className="key text-lg">Hold</span> to break the seal</span></div></motion.div>}
+              <div className="relative flex flex-col items-center gap-3"><Seal className="w-24 drop-shadow-lg" decorative /><span className="display text-2xl text-ink flex items-center gap-2"><span className="key text-lg">Hold</span> to break the seal</span></div></motion.div>}
         </AnimatePresence>
       </button>
       {s.character && <><h3 className="label">Your character</h3><CharacterCard id={s.character} /></>}
@@ -412,15 +433,28 @@ function Hand({ v, g, s, o }: { v: View; g: G; s: S; o: O }) {
   const [sink, setSink] = useState<number | null>(null);
   if (s.filed) return <Silence v={v} g={g} filed />;
   const hand = s.hand!;
+  const sunk = hand.find(c => c.id === sink), kept = hand.find(c => c.id !== sink);
   return (
     <div className="flex flex-col gap-4">
       <h2 className="display text-3xl">{g.captain === v.me ? 'Captain' : 'Lieutenant'}: choose a card to sink</h2>
-      <p className="text-mute">Tap the card to discard into the Deep Sea. The other goes face down into the logbook. Say nothing, signal nothing.</p>
-      <Logbook title="Your draw" note={sink !== null ? 'sink one' : undefined} slots={hand.map(c => ({ card: c, selected: sink === c.id, onClick: () => { setSink(c.id); sfx.card(); }, caption: sink === null ? undefined : sink === c.id ? 'to the deep' : 'to the logbook' }))} />
-      <button className="btn stamp" disabled={sink === null || o.busy} onClick={() => o.send('keep', { discard: sink })}>Sink it, file the other</button>
+      <p className="text-mute">Tap the card to <b className="text-[#FF9A8C]">sink</b> into the Deep Sea. The other goes face down <b className="text-gold">into the logbook</b>. Say nothing, signal nothing.</p>
+      <Logbook title="Your draw" note={sink === null ? 'tap one to sink' : undefined} slots={hand.map(c => ({ card: c, fate: sink === null ? undefined : sink === c.id ? 'sink' : 'keep', onClick: () => { setSink(c.id); sfx.card(); }, caption: sink === null ? DIR[c.color] : sink === c.id ? 'to the Deep Sea' : 'to the logbook' }))} />
+      {sunk && kept && <Fates sunk={sunk} kept={kept} keep="to the logbook" />}
+      <button className="btn stamp" disabled={sink === null || o.busy} onClick={() => o.send('keep', { discard: sink })}>{sunk && kept ? `Sink ${DIR[sunk.color]}, file ${DIR[kept.color]}` : 'Tap a card to sink'}</button>
     </div>
   );
 }
+
+const TOWARD = { yellow: 'toward the Kraken', red: 'toward Crimson Cove', blue: 'toward Bluewater Bay' } as const;
+type NC = NonNullable<S['hand']>[number];
+const TINT = { red: '#FF9A8C', blue: '#7FD6D6', yellow: '#E8C27A' } as const;
+/** The choice in words and colour, so nobody confirms the wrong card. */
+const Fates = ({ sunk, kept, keep }: { sunk: NC; kept: NC; keep: string }) => (
+  <div className="grid grid-cols-2 gap-2 text-center" aria-live="polite">
+    <p className="plate !border-[#E2655A] px-2 py-2"><span className="label block !text-[#FF9A8C]">sinks</span><span className="display text-xl" style={{ color: TINT[sunk.color] }}>{DIR[sunk.color]}</span><span className="block text-xs text-mute">{CARD_NAME[sunk.action]} · gone to the Deep Sea</span></p>
+    <p className="plate plate-lit px-2 py-2"><span className="label block !text-gold">{keep}</span><span className="display text-xl" style={{ color: TINT[kept.color] }}>{DIR[kept.color]}</span><span className="block text-xs text-mute">{CARD_NAME[kept.action]} · {TOWARD[kept.color]}</span></p>
+  </div>
+);
 
 function Silence({ v, g, filed }: { v: View; g: G; filed?: boolean }) {
   return <Wait title={filed ? 'Your card is filed' : 'Silence on deck'} text={`${nameOf(v, g.captain)}${g.lieutenant ? ` and ${nameOf(v, g.lieutenant)}` : ''} are choosing cards. Officers may not speak or signal until the course is revealed.`} />;
@@ -429,12 +463,14 @@ function Silence({ v, g, filed }: { v: View; g: G; filed?: boolean }) {
 function Steer({ s, o }: { s: S; o: O }) {
   const [sink, setSink] = useState<number | null>(null);
   const [jump, setJump] = useState(false);
+  const book = s.logbook!, sunk = book.find(c => c.id === sink), kept = book.find(c => c.id !== sink);
   return (
     <div className="flex flex-col gap-4">
       <h2 className="display text-3xl">Navigator: set the course</h2>
-      <p className="text-mute">Tap a card to sink it. The other sails the ship. You cannot tell who filed which.</p>
-      <Logbook slots={s.logbook!.map(c => ({ card: c, selected: sink === c.id, onClick: () => { setSink(c.id); sfx.card(); }, caption: sink === null ? undefined : sink === c.id ? 'sink' : 'sail' }))} />
-      <button className="btn stamp" disabled={sink === null || o.busy} onClick={() => o.send('steer', { discard: sink })}>Sink it and return the logbook</button>
+      <p className="text-mute">Tap a card to <b className="text-[#FF9A8C]">sink</b> it. The other <b className="text-gold">sails the ship</b>. You cannot tell who filed which.</p>
+      <Logbook note={sink === null ? 'tap one to sink' : undefined} slots={book.map(c => ({ card: c, fate: sink === null ? undefined : sink === c.id ? 'sink' : 'keep', onClick: () => { setSink(c.id); sfx.card(); }, caption: sink === null ? DIR[c.color] : sink === c.id ? 'to the Deep Sea' : `sail ${DIR[c.color]}` }))} />
+      {sunk && kept && <Fates sunk={sunk} kept={kept} keep="the ship sails" />}
+      <button className="btn stamp" disabled={sink === null || o.busy} onClick={() => o.send('steer', { discard: sink })}>{sunk && kept ? `Sink ${DIR[sunk.color]}, sail ${DIR[kept.color]}` : 'Tap a card to sink'}</button>
       {!jump ? <button className="btn !border-[#E2655A] !text-[#FF9A8C]" onClick={() => setJump(true)}>Refuse command…</button> : (
         <div ref={intoView} className="plate !border-[#E2655A] p-4 flex flex-col gap-3 scroll-mb-24">
           <p>Leap overboard: both cards sink, you are out of the game, and you may not speak or reveal anything. You still win if your faction wins.{s.role === 'leader' ? ' The Cult does not win by your leap.' : ''}</p>
@@ -581,7 +617,7 @@ function noteText(v: View, n: NoteEntry): ReactNode {
   }
 }
 
-function Secrets({ v, g, s }: { v: View; g: G; s: S }) {
+function Secrets({ v, g, s, hi }: { v: View; g: G; s: S; hi: number }) {
   const [show, setShow] = useState(false);
   return (
     <div className="flex flex-col gap-5">
@@ -589,9 +625,10 @@ function Secrets({ v, g, s }: { v: View; g: G; s: S }) {
       {show && <button className="btn" onClick={() => setShow(false)}>Hide it</button>}
       {s.character && <CharacterCard id={s.character} used={s.charRevealed} />}
       {v.players.find(p => p.id === v.me)?.alive && (g.hold ? s.character && <p className="text-sm text-mute -mt-2">Wait for the pause to end.</p> : <Ability v={v} s={s} explain />)}
-      <section>
+      <section className={hi ? 'order-first' : ''}>
         <h2 className="label mb-2">What you have learned</h2>
-        {s.notes.length ? <ol className="flex flex-col gap-2">{s.notes.map((n, i) => <li key={i} className="plate px-3 py-2"><span className="label block">Watch {n.round}</span>{noteText(v, n)}</li>)}</ol>
+        {s.notes.length ? <ol className="flex flex-col gap-2">{s.notes.map((n, i) => ({ n, i })).reverse().map(({ n, i }) => { const isNew = i >= s.notes.length - hi; return (
+          <li key={i} className={`plate px-3 py-2 ${isNew ? 'plate-lit' : ''}`}><span className="label block">Watch {n.round}{isNew && <span className="tag bg-gold text-outline ml-2 !text-[10px]">new</span>}</span>{noteText(v, n)}</li>); })}</ol>
           : <p className="text-mute">Nothing yet. Secrets you learn are kept here and only here.</p>}
       </section>
     </div>

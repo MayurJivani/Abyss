@@ -182,9 +182,9 @@ io.on('connection', socket => {
 
   socket.on('join', handle(async ({ room: code, name }) => {
     const room = await find(code, 'No ship is moored under that code.');
-    const pid = randomUUID(), token = randomUUID();
-    E.join(room, pid, token, name);
-    enter(room, pid);
+    const token = randomUUID();
+    const p = E.join(room, randomUUID(), token, name);
+    enter(room, p.id);
     return { room: room.code, token };
   }));
 
