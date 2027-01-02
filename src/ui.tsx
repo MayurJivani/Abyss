@@ -83,12 +83,12 @@ export function Logbook({ slots, title, note, children, className = '' }: {
   );
 }
 
-export function JoinQR({ url, className = '' }: { url: string; className?: string }) {
+export function JoinQR({ url, room, className = '' }: { url: string; room: string; className?: string }) {
   const qr = useMemo(() => { const q = qrcode(0, 'M'); q.addData(url); q.make(); return q; }, [url]);
   const n = qr.getModuleCount();
   const d = useMemo(() => { let p = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) p += `M${c} ${r}h1v1h-1z`; return p; }, [qr, n]);
   return (
-    <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} className={`bg-bone rounded-sm ring-2 ring-trim ring-offset-4 ring-offset-char ${className}`} role="img" aria-label={`QR code to board at ${url}`} shapeRendering="crispEdges">
+    <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} className={`bg-bone rounded-sm ring-2 ring-trim ring-offset-4 ring-offset-char ${className}`} role="img" aria-label={`QR code to join room ${room}`} shapeRendering="crispEdges">
       <path d={d} fill="#1E1A14" />
     </svg>
   );

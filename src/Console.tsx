@@ -55,7 +55,7 @@ function Dock({ v, onOpts }: { v: View; onOpts: () => void }) {
           </div>
           {/* sized to the screen: on a 1280px TV the full-size code ran into the crew panel */}
           <div className="flex gap-[clamp(2rem,3vw,3rem)] items-center">
-            <div className="p-3 bg-bone rounded-sm shrink-0"><JoinQR url={url} className="w-[clamp(10rem,14vw,15rem)] aspect-square" /></div>
+            <div className="p-3 bg-bone rounded-sm shrink-0"><JoinQR url={url} room={v.room} className="w-[clamp(10rem,14vw,15rem)] aspect-square" /></div>
             <div className="flex flex-col gap-2 min-w-0">
               <span className="label">Board at</span>
               <span className="text-3xl font-bold">{location.host}</span>

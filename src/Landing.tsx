@@ -85,7 +85,7 @@ export function Landing() {
                 <button className="btn stamp w-full" disabled={busy || !name.trim() || (mode === 'join' && code.length !== 4)}>{busy ? 'Hoisting sails' : mode === 'create' ? 'Open the ship' : 'Climb aboard'}</button>
               </motion.form>
             )}
-            <p className="text-sm text-mute mt-5 border-t border-trim/30 pt-3">On a TV or projector? Open <b className="text-bone">{location.host}/CODE/tv</b> to show the chart.</p>
+            <p className="text-sm text-mute mt-5 border-t border-trim/30 pt-3">On a TV or projector? Open the TV view with your room code to show the chart.</p>
           </motion.div>
         </div>
       </section>
