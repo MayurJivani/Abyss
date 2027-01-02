@@ -11,7 +11,7 @@ const Rules = lazy(() => import('./HowTo').then(m => ({ default: m.Rules })));
 
 export function Landing() {
   const [mode, setMode] = useState<'create' | 'join' | null>(null);
-  const [name, setName] = useState(localStorage.getItem('abyss:name') ?? '');
+  const [name, setName] = useState((window.FutileParty?.active && window.FutileParty.name?.slice(0, 16)) || (localStorage.getItem('abyss:name') ?? ''));
   const [code, setCode] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -28,6 +28,7 @@ export function Landing() {
     setBusy(false);
     if (r.error) return setErr(r.error);
     saveToken(r.room!, r.token!);
+    if (mode === 'create' && window.FutileParty?.isHost) window.FutileParty.room(r.room!);
     if (mode === 'create') window.open(`/${r.room}/tv`, '_blank');
     go(`/${r.room}`);
   };

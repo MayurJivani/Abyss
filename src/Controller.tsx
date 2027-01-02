@@ -16,6 +16,12 @@ import { ClubTicket } from './club';
 type G = NonNullable<View['game']>;
 type S = NonNullable<View['secret']>;
 
+// Futile Party: the host's one matching control is Rematch, which the server allows only once the voyage is over
+const party = window.FutileParty;
+if (party?.isHost) { party.caps(['restart']); party.on('restart', () => void act('rematch')); }
+const partyName = party?.active ? party.name?.slice(0, 16) : undefined;
+let partyBoarded = false;
+
 export function Seat({ room }: { room: string }) {
   const { view, online, error, token, join } = useRoom(room, 'seat');
   if (!token) return <Boarding room={room} error={error} join={join} />;
@@ -26,14 +32,17 @@ export function Seat({ room }: { room: string }) {
 const Shell = ({ children }: { children: ReactNode }) => <main className="tar min-h-dvh flex flex-col max-w-md mx-auto">{children}</main>;
 
 function Boarding({ room, error, join }: { room: string; error: string | null; join: (n: string) => Promise<{ error?: string }> }) {
-  const [name, setName] = useState(localStorage.getItem('abyss:name') ?? '');
+  const [name, setName] = useState(partyName || (localStorage.getItem('abyss:name') ?? ''));
   const [err, setErr] = useState(error);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
   useEffect(() => { const f = () => setAsking(true); socket.on('claiming', f); return () => { socket.off('claiming', f); }; }, []);
+  // boarding needs only a name: a party phone signs once on its own
+  useEffect(() => { if (partyName && !partyBoarded) { partyBoarded = true; form.current?.requestSubmit(); } }, []);
   return (
     <Shell>
-      <form className="flex-1 flex flex-col justify-center gap-6 p-5" onSubmit={async e => {
+      <form ref={form} className="flex-1 flex flex-col justify-center gap-6 p-5" onSubmit={async e => {
         e.preventDefault(); setBusy(true); localStorage.setItem('abyss:name', name);
         setErr(null); const r = await join(name); setBusy(false); setAsking(false); if (r.error) setErr(r.error);
       }}>
@@ -88,6 +97,13 @@ function Deck({ v, online }: { v: View; online: boolean }) {
     else if (notes > seen) navigator.vibrate?.([40, 30, 40]);
   }, [tab, notes]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { window.scrollTo({ top: 0 }); }, [v.phase]);
+  const over = v.phase === 'over';
+  useEffect(() => {
+    const r = g?.reveal;
+    if (!over || !g || !r || !party?.isHost) return;
+    party.results(v.players.map(p => { const x = r.roles[p.id]; return { name: p.name, score: r.winners.includes(p.id) ? 1 : 0, team: FACTION[roleFaction(x.role)].name, role: ROLE_NAME[x.role] }; }),
+      { rounds: g.round, highlights: g.result ? [g.result.reason] : [], over: true });
+  }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!me) return <Shell><p className="p-6">You are no longer aboard.</p><button className="btn m-6" onClick={() => go('/')}>Back</button></Shell>;
   return (
     <Shell>

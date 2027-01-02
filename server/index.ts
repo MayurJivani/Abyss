@@ -48,7 +48,7 @@ app.disable('x-powered-by');
 app.use((_q, s, next) => {
   s.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()');
   // blob: in script-src: Knock loads its AudioWorklet from a Blob URL. data: images: the CSS paper textures.
-  s.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' blob:; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
+  s.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' blob: https://club.futile.studio; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://club.futile.studio; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
   s.setHeader('X-Content-Type-Options', 'nosniff');
   s.setHeader('Referrer-Policy', 'same-origin'); // the room code is in the path
   next();
