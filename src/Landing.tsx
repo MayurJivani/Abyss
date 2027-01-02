@@ -13,6 +13,7 @@ export function Landing() {
   const [mode, setMode] = useState<'create' | 'join' | null>(null);
   const [name, setName] = useState(localStorage.getItem('abyss:name') ?? '');
   const [code, setCode] = useState('');
+  const [tv, setTv] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [opts, setOpts] = useState(false);
@@ -85,7 +86,13 @@ export function Landing() {
                 <button className="btn stamp w-full" disabled={busy || !name.trim() || (mode === 'join' && code.length !== 4)}>{busy ? 'Hoisting sails' : mode === 'create' ? 'Open the ship' : 'Climb aboard'}</button>
               </motion.form>
             )}
-            <p className="text-sm text-mute mt-5 border-t border-trim/30 pt-3">On a TV or projector? Open the TV view with your room code to show the chart.</p>
+            <form className="mt-5 border-t border-trim/30 pt-3 flex flex-col gap-2" onSubmit={e => { e.preventDefault(); if (tv.length === 4) go(`/${tv}/tv`); }}>
+              <label htmlFor="tv-code" className="text-sm text-mute">On a TV or laptop? Enter the ship's code to show the chart.</label>
+              <div className="flex gap-2">
+                <input id="tv-code" className="field tracking-[.3em] uppercase w-0 min-w-0 flex-1" style={{ fontFamily: 'var(--font-display)' }} value={tv} onChange={e => setTv(e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4))} placeholder="KRKN" autoCapitalize="characters" autoComplete="off" />
+                <button className="btn whitespace-nowrap" disabled={tv.length !== 4}>Show the chart</button>
+              </div>
+            </form>
           </motion.div>
         </div>
       </section>

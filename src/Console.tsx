@@ -24,7 +24,7 @@ export function ConsoleScreen({ room }: { room: string }) {
   if (error) return <Centered><p className="display text-3xl">{error}</p><a className="btn mt-6" href="/">Back to the docks</a></Centered>;
   if (!view) return <Centered><Emblem className="w-24 text-bone animate-pulse" /><p className="label mt-4">Unrolling the chart</p></Centered>;
   return (
-    <main className="tar min-h-dvh h-dvh overflow-hidden flex flex-col" data-danger={danger(view)}>
+    <main className="tar min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col" data-danger={danger(view)}>
       {!online && <div role="status" className="bg-blood text-bone text-center py-1 label !text-bone">Connection lost. Reconnecting</div>}
       {view.game ? <Voyage v={view} g={view.game} onOpts={() => setOpts(true)} /> : <Dock v={view} onOpts={() => setOpts(true)} />}
       <Sheet open={opts} onClose={() => setOpts(false)} title="Settings"><Prefs tv /></Sheet>
@@ -42,23 +42,23 @@ function Dock({ v, onOpts }: { v: View; onOpts: () => void }) {
   const url = `${location.origin}/${v.room}`;
   const n = v.players.length, m = MAPS[v.settings.map];
   return (
-    <div className="wood flex-1 p-10 overflow-hidden grid place-items-center">
+    <div className="wood flex-1 min-h-0 p-3 sm:p-10 overflow-x-hidden overflow-y-auto xl:overflow-hidden grid place-items-center">
       {/* the captain's journal lies open on the table */}
       <motion.div initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, type: 'spring', damping: 18 }}
-        className="w-full h-full max-w-[1800px] grid grid-cols-2 gap-8 relative">
-        <section className="panel flex flex-col gap-6 p-10 min-h-0">
-          <div className="flex items-center gap-5 text-bone"><Emblem className="w-24" /><Wordmark className="w-[400px]" /></div>
+        className="w-full xl:h-full max-w-[1800px] grid lg:grid-cols-2 gap-4 sm:gap-8 relative">
+        <section className="panel flex flex-col gap-6 p-5 sm:p-10 min-h-0 min-w-0">
+          <div className="flex items-center gap-5 text-bone"><Emblem className="w-16 sm:w-24 shrink-0" /><Wordmark className="w-[400px] min-w-0" /></div>
           <div>
             <p className="label !text-gold">no one sails innocent</p>
             <h1 className="display text-5xl leading-none mt-1">The Expedition</h1>
             <Divider className="w-72 mt-3" />
           </div>
           {/* sized to the screen: on a 1280px TV the full-size code ran into the crew panel */}
-          <div className="flex gap-[clamp(2rem,3vw,3rem)] items-center">
+          <div className="flex flex-wrap xl:flex-nowrap gap-[clamp(2rem,3vw,3rem)] items-center">
             <div className="p-3 bg-bone rounded-sm shrink-0"><JoinQR url={url} room={v.room} className="w-[clamp(10rem,14vw,15rem)] aspect-square" /></div>
             <div className="flex flex-col gap-2 min-w-0">
               <span className="label">Board at</span>
-              <span className="text-3xl font-bold">{location.host}</span>
+              <span className="text-3xl font-bold break-all">{location.host}</span>
               <span className="label mt-4">Ship's code</span>
               <span className="display text-[clamp(4rem,6vw,8.5rem)] leading-[.9] tracking-[.12em] text-gold [text-shadow:0_0_30px_rgb(242_198_109/.45)]" aria-label={`Room code ${v.room.split('').join(' ')}`}>{v.room}</span>
               <KnockAnnounce code={v.room} />
@@ -73,16 +73,16 @@ function Dock({ v, onOpts }: { v: View; onOpts: () => void }) {
             <p className="text-base text-mute">Characters {v.settings.characters ? 'dealt' : 'left ashore'} · Mutiny ballots {v.settings.secretBallot ? 'secret' : 'shown after the reveal'} · Tutorial {v.settings.tutorial ? 'on' : 'off'}</p>
           </div>
         </section>
-        <section className="panel flex flex-col gap-6 p-10 min-h-0">
-          <header className="flex items-end justify-between">
+        <section className="panel flex flex-col gap-6 p-5 sm:p-10 min-h-0 min-w-0">
+          <header className="flex flex-wrap gap-3 items-end justify-between">
             <div>
               <p className="label !text-gold">assembling the crew</p>
               <h2 className="display text-5xl leading-none mt-1">The crew <span className="text-mute tnum">{n}/{v.settings.seats}</span></h2>
               <Divider className="w-72 mt-3" />
             </div>
-            <button className="btn" onClick={onOpts}>Sound &amp; access</button>
+            <button className="btn whitespace-nowrap" onClick={onOpts}>Sound &amp; access</button>
           </header>
-          <ul className="grid grid-cols-2 gap-x-6 gap-y-7 content-start overflow-y-auto pt-3 px-2 pb-2">
+          <ul className="grid sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2 gap-x-6 gap-y-7 content-start overflow-x-hidden overflow-y-auto pt-3 px-2 pb-2">
             <AnimatePresence>
               {v.players.map((p, i) => (
                 <motion.li key={p.id} layout initial={{ opacity: 0, y: -30, scale: 1.1 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={{ type: 'spring', damping: 14 }}>
@@ -95,7 +95,7 @@ function Dock({ v, onOpts }: { v: View; onOpts: () => void }) {
             {Array.from({ length: Math.max(0, 5 - n) }, (_, i) => <li key={i} className="border border-dashed border-trim/40 rounded-sm h-[86px] grid place-items-center display text-xl text-mute/70">an empty hammock</li>)}
           </ul>
           {v.settings.tutorial && (
-            <ol className="grid grid-cols-2 gap-x-8 gap-y-3 mt-auto text-base text-mute border-t border-trim/30 pt-4">
+            <ol className="grid sm:grid-cols-2 gap-x-8 gap-y-3 mt-auto text-base text-mute border-t border-trim/30 pt-4">
               {TUTORIAL.slice(0, 4).map((t, i) => <li key={i}><b className="display text-bone text-lg">{t.title}.</b> {t.body}</li>)}
             </ol>
           )}
@@ -112,16 +112,16 @@ function Voyage({ v, g, onOpts }: { v: View; g: G; onOpts: () => void }) {
   const lastSail = [...g.log].reverse().find(e => e.k === 'sail') as Extract<Event, { k: 'sail' }> | undefined;
   if (g.result && g.reveal) return <Reckoning v={v} g={g} lastColor={lastSail?.card.color} />;
   return (
-    <div className="flex-1 grid grid-cols-[330px_minmax(0,1fr)_400px] gap-0 min-h-0">
+    <div className="flex-1 grid lg:grid-cols-[280px_minmax(0,1fr)_340px] xl:grid-cols-[330px_minmax(0,1fr)_400px] gap-0 min-h-0">
       <Crew v={v} g={g} />
-      <section className="relative min-h-0 p-5 flex flex-col">
+      <section className="relative min-h-0 aspect-square max-h-[85svh] lg:max-h-none lg:aspect-auto order-first lg:order-none p-3 sm:p-5 flex flex-col">
         <motion.div initial={{ scaleY: .2, opacity: 0 }} animate={{ scaleY: 1, opacity: 1 }} transition={{ duration: .9, ease: [.2, .8, .2, 1] }}
           className="parchment folds rounded-[2px] flex-1 min-h-0 grid [grid-template:100%/100%] overflow-hidden origin-top ring-2 ring-trim ring-offset-4 ring-offset-black/60">
           <Board map={g.map} path={g.path} used={g.used} lastColor={lastSail?.card.color} className="h-full w-full p-3" />
         </motion.div>
         <Overlays v={v} g={g} />
       </section>
-      <aside className="panel flex flex-col min-h-0 m-5 ml-0">
+      <aside className="panel flex flex-col min-h-0 min-w-0 m-3 sm:m-5 lg:ml-0">
         <header className="px-4 pt-2 pb-3 flex items-center justify-between border-b border-trim/30">
           <div className="flex items-center gap-3"><Emblem className="w-10 text-bone" decorative /><span className="display text-2xl">Ship's log</span></div>
           <div className="text-right"><span className="label block">Ship {v.room}</span><span className="display text-2xl text-gold">Watch {g.round}</span></div>
@@ -277,10 +277,10 @@ function Overlays({ v, g }: { v: View; g: G }) {
     <AnimatePresence>
       {mutiny && (
         <motion.div key="mutiny" className="absolute inset-5 bg-black/70 backdrop-blur-[2px] grid place-items-center rounded-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <div className="panel panel-lit text-center flex flex-col items-center gap-6 px-14 py-10 max-w-5xl">
+          <div className="panel panel-lit text-center flex flex-col items-center gap-6 px-5 sm:px-14 py-10 max-w-5xl">
             <span className="label !text-gold">the crew decides</span>
-            <h3 className="display text-5xl -mt-4">A question of loyalty</h3>
-            <Divider className="w-80 -mt-3" />
+            <h3 className="display text-4xl sm:text-5xl -mt-4">A question of loyalty</h3>
+            <Divider className="w-80 max-w-full -mt-3" />
             <div className="flex flex-wrap justify-center gap-5">
               {v.players.filter(p => m.voted.includes(p.id)).map((p, i) => {
                 const k = m.result!.commits?.[p.id];
@@ -293,7 +293,7 @@ function Overlays({ v, g }: { v: View; g: G }) {
               })}
             </div>
             <motion.p initial={{ scale: 2.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 1.6, type: 'spring', damping: 11 }}
-              className={`display text-8xl uppercase tracking-[.1em] ${m.result!.success && !m.overturned ? 'text-[#FF6A5A] [text-shadow:0_0_40px_rgb(216_52_44/.8)]' : 'text-gold [text-shadow:0_0_40px_rgb(242_198_109/.6)]'}`}>
+              className={`display text-5xl sm:text-8xl uppercase tracking-[.1em] ${m.result!.success && !m.overturned ? 'text-[#FF6A5A] [text-shadow:0_0_40px_rgb(216_52_44/.8)]' : 'text-gold [text-shadow:0_0_40px_rgb(242_198_109/.6)]'}`}>
               {m.overturned ? 'Overturned' : m.result!.success ? 'Mutiny!' : 'Loyal'}
             </motion.p>
             <p className="text-2xl tnum">{m.result!.total} guns · {m.result!.threshold} needed</p>
@@ -310,13 +310,13 @@ function Overlays({ v, g }: { v: View; g: G }) {
       )}
       {shown && !mutiny && (
         <motion.div key={`${shown.k}${g.log.length}`} className={`absolute inset-x-5 flex justify-center pointer-events-none ${deep ? 'top-1/3' : 'bottom-8'}`} initial={{ opacity: 0, y: 30, rotate: 2 }} animate={{ opacity: 1, y: 0, rotate: -1 }} exit={{ opacity: 0 }}>
-          <div className="panel panel-lit px-6 py-4 flex items-center gap-6 max-w-3xl">
+          <div className="panel panel-lit px-4 sm:px-6 py-4 flex items-center gap-4 sm:gap-6 max-w-3xl">
             {shown.k === 'sail' && <motion.div initial={{ rotateY: 180 }} animate={{ rotateY: 0 }} transition={{ duration: .6 }}><Card card={shown.card} small /></motion.div>}
             {shown.k === 'ritual' && <RitualArt ritual={shown.ritual ?? 'conversion'} className="w-28 cultink" decorative />}
             {lost && <span className="relative"><Token p={lost} className="w-24 h-24" /><svg viewBox="0 0 40 40" className="absolute -inset-2 text-blood" aria-hidden><motion.path d="M6 8L34 33M33 7L7 34" stroke="currentColor" strokeWidth={4} strokeLinecap="round" fill="none" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: .5, duration: .6 }} /></svg></span>}
             <div>
               <p className="label !text-gold">{shown.k === 'sail' ? 'the course is set' : shown.k === 'drunk' || shown.k === 'captain' ? 'a change at the helm' : 'something lurks below'}</p>
-              <p className="display text-5xl mt-1">{shown.k === 'sail' ? `Course: ${DIR[shown.card.color]}` : shown.k === 'feed' ? 'Fed to the deep' : shown.k === 'jump' ? 'Over the rail' : shown.k === 'drunk' ? 'Drunk at the helm' : shown.k === 'captain' ? 'A new Captain' : 'Cult Uprising'}</p>
+              <p className="display text-3xl sm:text-5xl mt-1">{shown.k === 'sail' ? `Course: ${DIR[shown.card.color]}` : shown.k === 'feed' ? 'Fed to the deep' : shown.k === 'jump' ? 'Over the rail' : shown.k === 'drunk' ? 'Drunk at the helm' : shown.k === 'captain' ? 'A new Captain' : 'Cult Uprising'}</p>
               <p className="text-xl text-mute mt-1">{narrate(v, shown)}</p>
             </div>
           </div>
@@ -367,28 +367,28 @@ function Reckoning({ v, g, lastColor }: { v: View; g: G; lastColor?: 'red' | 'bl
     return () => clearInterval(t);
   }, []);
   return (
-    <div className="flex-1 grid grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] min-h-0 relative">
+    <div className="flex-1 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] min-h-0 relative">
       {win === 'cult' && <motion.div className="absolute inset-0 pointer-events-none z-0" initial={{ y: '40%', opacity: 0 }} animate={{ y: 0, opacity: .9 }} transition={{ duration: 2 }}><Tentacles className="w-full h-full" color="#3A1424" /></motion.div>}
-      <section className="p-8 flex flex-col gap-5 min-h-0 relative">
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="flex items-center gap-6">
-          <span className="medal w-32 h-32 shrink-0" style={{ background: `radial-gradient(circle at 35% 30%, ${FACTION[win].ink}, ${FACTION[win].color} 60%)`, color: '#F1E9D7' }}><FactionSigil faction={win} className="w-24" /></span>
-          <div>
+      <section className="p-4 sm:p-8 flex flex-col gap-5 min-h-0 min-w-0 relative">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="flex items-center gap-4 sm:gap-6">
+          <span className="medal w-20 h-20 xl:w-32 xl:h-32 shrink-0" style={{ background: `radial-gradient(circle at 35% 30%, ${FACTION[win].ink}, ${FACTION[win].color} 60%)`, color: '#F1E9D7' }}><FactionSigil faction={win} className="w-14 xl:w-24" /></span>
+          <div className="min-w-0">
             <span className="label !text-gold">the final voyage</span>
-            <h1 className="display text-7xl leading-none" style={{ color: FACTION[win].ink }}>{FACTION[win].name} {win === 'cult' ? 'wins' : 'win'}</h1>
-            <Divider className="w-96 mt-2" />
-            <p className="text-2xl text-bone/90 mt-2">{g.result!.reason}</p>
+            <h1 className="display text-5xl xl:text-7xl leading-none" style={{ color: FACTION[win].ink }}>{FACTION[win].name} {win === 'cult' ? 'wins' : 'win'}</h1>
+            <Divider className="w-96 max-w-full mt-2" />
+            <p className="text-xl xl:text-2xl text-bone/90 mt-2">{g.result!.reason}</p>
           </div>
         </motion.div>
-        <div className="parchment folds rounded-[2px] flex-1 min-h-0 grid [grid-template:100%/100%] overflow-hidden ring-2 ring-trim ring-offset-4 ring-offset-black/60">
+        <div className="parchment folds rounded-[2px] aspect-square lg:aspect-auto lg:flex-1 min-h-0 grid [grid-template:100%/100%] overflow-hidden ring-2 ring-trim ring-offset-4 ring-offset-black/60">
           <Board map={g.map} path={g.path} used={g.used} lastColor={lastColor} showArrows={false} className="h-full w-full p-2" />
         </div>
       </section>
-      <section ref={report} className="panel m-8 ml-0 p-6 flex flex-col gap-5 min-h-0 overflow-y-auto">
+      <section ref={report} className="panel m-3 sm:m-8 lg:ml-0 p-4 sm:p-6 flex flex-col gap-5 min-h-0 min-w-0 overflow-y-auto">
         <div className="flex items-end justify-between">
           <Heading kicker={`Expedition report · ${g.round} watches`}>True colours</Heading>
           <Seal className="w-16 -rotate-12" />
         </div>
-        <ul className="grid grid-cols-2 gap-x-5 gap-y-6 pt-2">
+        <ul className="grid sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-x-5 gap-y-6 pt-2">
           {v.players.map((p, i) => {
             const x = r.roles[p.id], f = roleFaction(x.role);
             return (
